@@ -308,10 +308,13 @@ def test_be4_be6_be9_be10_guards() -> None:
     from app.modules.notifications.templates import default_template_preview
     from app.modules.opportunities.schemas import ShortlistDecisionIn
 
-    # BE-4: submit without consent=True rejected
+    # BE-4: submit & resubmit without consent=True rejected
     with pytest.raises(AppError) as exc_consent:
         app_service.submit(MagicMock(), MagicMock(), MagicMock(), uuid.uuid4(), consent=False)
     assert exc_consent.value.code == "CONSENT_REQUIRED"
+    with pytest.raises(AppError) as exc_resubmit:
+        app_service.resubmit(MagicMock(), MagicMock(), MagicMock(), uuid.uuid4(), consent=False)
+    assert exc_resubmit.value.code == "CONSENT_REQUIRED"
 
     # BE-9: submitter cannot approve own shortlist
     db = MagicMock()
@@ -335,3 +338,49 @@ def test_be4_be6_be9_be10_guards() -> None:
     # BE-10: default template preview includes $link for password_reset
     subj, text, _html, req = default_template_preview(TemplateKey.PASSWORD_RESET)
     assert "Reset" in subj and "$link" in text and req == ["link"]
+
+
+def test_deliverable_download_org_and_attachment_guards() -> None:
+    from app.core.exceptions import NotFoundError
+    from app.modules.delivery_governance.models import MilestoneDeliverable
+    from app.modules.delivery_governance.router import _download_deliverable_document
+    from app.modules.enquiries.constants import ActorType
+
+    deliv_id = uuid.uuid4()
+    doc_id = uuid.uuid4()
+    other_org = uuid.uuid4()
+    deliv = MilestoneDeliverable(
+        id=deliv_id,
+        milestone_id=uuid.uuid4(),
+        organization_id=uuid.uuid4(),
+        submitted_by=uuid.uuid4(),
+        title="D1",
+        document_ids=[str(doc_id)],
+    )
+    db = MagicMock()
+    db.get.return_value = deliv
+
+    # Partner from another org gets 404
+    with pytest.raises(NotFoundError):
+        _download_deliverable_document(
+            db,
+            MagicMock(),
+            deliverable_id=deliv_id,
+            document_id=doc_id,
+            version=None,
+            actor_type=ActorType.PARTNER,
+            actor_user_id=uuid.uuid4(),
+            partner_organization_id=other_org,
+        )
+
+    # Staff requesting unattached document gets 404
+    with pytest.raises(NotFoundError):
+        _download_deliverable_document(
+            db,
+            MagicMock(),
+            deliverable_id=deliv_id,
+            document_id=uuid.uuid4(),
+            version=None,
+            actor_type=ActorType.STAFF,
+            actor_user_id=uuid.uuid4(),
+        )

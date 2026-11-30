@@ -92,11 +92,11 @@ def test_cross_organization_idor_matrix(
     ).json()["data"]["id"]
     b_doc = client.get(D, headers=b.headers).json()["data"][0]["id"]
 
-    attempts = [
+    attempts: list[tuple[str, str, dict[str, object] | None]] = [
         ("get", f"{P}/{b_app}", None),
         ("patch", f"{P}/{b_app}", {"cover_note": "pwned"}),
-        ("post", f"{P}/{b_app}/submit", None),
-        ("post", f"{P}/{b_app}/resubmit", None),
+        ("post", f"{P}/{b_app}/submit", {"consent": True}),
+        ("post", f"{P}/{b_app}/resubmit", {"consent": True}),
         ("post", f"{P}/{b_app}/withdraw", {}),
         ("get", f"{P}/{b_app}/history", None),
         ("get", f"{P}/{b_app}/messages", None),
@@ -108,8 +108,7 @@ def test_cross_organization_idor_matrix(
         ("delete", f"{D}/{b_doc}", None),
     ]
     for method, url, body in attempts:
-        kwargs = {"json": body} if body is not None else {}
-        r = client.request(method, url, headers=a.headers, **kwargs)
+        r = client.request(method, url, headers=a.headers, json=body)
         assert r.status_code == 404, (method, url, r.status_code, r.text)
     r = client.post(
         f"{D}/{b_doc}/versions",

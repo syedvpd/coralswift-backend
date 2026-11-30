@@ -460,8 +460,20 @@ def withdraw(
 
 
 def resubmit(
-    db: Session, settings: Settings, ctx: PartnerContext, application_id: uuid.UUID
+    db: Session,
+    settings: Settings,
+    ctx: PartnerContext,
+    application_id: uuid.UUID,
+    *,
+    consent: bool = False,
+    consent_version: str | None = None,
 ) -> PortalApplication:
+    if consent is not True:
+        raise AppError(
+            "Explicit consent is required to submit an application",
+            status_code=422,
+            code="CONSENT_REQUIRED",
+        )
     app = lock_application(db, application_id, ctx.organization_id)
     if app.status is not PortalStatus.INFORMATION_REQUESTED or app.resume_status is None:
         raise invalid()
@@ -479,6 +491,10 @@ def resubmit(
             "Answer all open information requests first", status_code=409, code="OPEN_REQUESTS"
         )
     org = org_service.get_organization(db, ctx.organization_id)
+    app.consent_accepted = True
+    app.consent_version = consent_version or settings.privacy_notice_version
+    app.consent_at = utcnow()
+    app.consent_user_id = ctx.user.id
     _take_submission(db, app, org, ctx.user)
     target = app.resume_status
     transition(

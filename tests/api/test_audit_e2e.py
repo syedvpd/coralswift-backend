@@ -105,7 +105,9 @@ def test_full_partner_journey(
         == 201
     )
     assert (
-        client.post(f"{P}/{app_id}/resubmit", headers=ph).json()["data"]["status"]
+        client.post(f"{P}/{app_id}/resubmit", headers=ph, json={"consent": True}).json()["data"][
+            "status"
+        ]
         == "eligibility_verification"
     )
     # 11. reviewer records eligibility verification

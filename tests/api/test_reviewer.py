@@ -190,7 +190,9 @@ def test_information_request_response_resubmission(
         if m.to == c.partner.email
     )
     assert all("clarify turnover" not in m.text for m in email.sent)  # content never emailed
-    early = client.post(f"{P}/{c.app_id}/resubmit", headers=c.partner.headers)
+    early = client.post(
+        f"{P}/{c.app_id}/resubmit", headers=c.partner.headers, json={"consent": True}
+    )
     assert early.status_code == 409 and early.json()["error"]["code"] == "OPEN_REQUESTS"
     # reviewer cannot move the application while information is outstanding
     assert move(client, c, "capability_review").status_code == 409
@@ -212,7 +214,9 @@ def test_information_request_response_resubmission(
         ).status_code
         == 422
     )
-    done = client.post(f"{P}/{c.app_id}/resubmit", headers=c.partner.headers)
+    done = client.post(
+        f"{P}/{c.app_id}/resubmit", headers=c.partner.headers, json={"consent": True}
+    )
     assert done.status_code == 200 and done.json()["data"]["status"] == "eligibility_verification"
     assert done.json()["data"]["submission_count"] == 2
     assert db.execute(

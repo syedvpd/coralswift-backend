@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import select
 
 from app.common.pagination import PageDep, page_meta
@@ -47,6 +47,9 @@ from app.modules.delivery_governance.schemas import (
     ProjectClosureIn,
     ProjectClosureOut,
 )
+from app.modules.documents.audit import audit_denied_download
+from app.modules.enquiries.constants import ActorType
+from app.modules.partner_documents import service as doc_service
 
 admin_router = APIRouter(prefix="/admin", tags=["admin-delivery-governance"])
 partner_router = APIRouter(prefix="/partner", tags=["partner-delivery-governance"])
@@ -288,6 +291,99 @@ def admin_list_deliverables(
         .all()
     )
     return ok([_deliv_out(d) for d in rows])
+
+
+def _download_deliverable_document(
+    db: DbSession,
+    request: Request,
+    *,
+    deliverable_id: uuid.UUID,
+    document_id: uuid.UUID,
+    version: int | None,
+    actor_type: ActorType,
+    actor_user_id: uuid.UUID,
+    partner_organization_id: uuid.UUID | None = None,
+) -> Response:
+    with audit_denied_download(
+        db,
+        document_id,
+        actor_type=actor_type,
+        actor_user_id=actor_user_id,
+        organization_id=partner_organization_id,
+    ):
+        deliv = db.get(MilestoneDeliverable, deliverable_id)
+        if deliv is None or (
+            partner_organization_id is not None and deliv.organization_id != partner_organization_id
+        ):
+            raise NotFoundError("Deliverable not found")
+        if str(document_id) not in (deliv.document_ids or []):
+            raise NotFoundError("Document not attached to deliverable")
+        doc = doc_service.get_owned(db, deliv.organization_id, document_id)
+        data, ver = doc_service.read_version(
+            db,
+            request.app.state.storage,
+            doc,
+            version,
+            actor_type=actor_type,
+            actor_user_id=actor_user_id,
+        )
+    return Response(
+        content=data,
+        media_type=ver.content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="document-{ver.version_no}"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@partner_router.get(
+    "/deliverables/{deliverable_id}/documents/{document_id}/download",
+    responses={**_ERR, 200: {"content": {"application/octet-stream": {}}}},
+    summary="Download an attachment of your organization's deliverable (audited)",
+)
+def partner_download_deliverable_document(
+    deliverable_id: uuid.UUID,
+    document_id: uuid.UUID,
+    request: Request,
+    partner: PartnerDep,
+    db: DbSession,
+    version: Annotated[int | None, Query(ge=1)] = None,
+) -> Response:
+    return _download_deliverable_document(
+        db,
+        request,
+        deliverable_id=deliverable_id,
+        document_id=document_id,
+        version=version,
+        actor_type=ActorType.PARTNER,
+        actor_user_id=partner.user.id,
+        partner_organization_id=partner.organization_id,
+    )
+
+
+@admin_router.get(
+    "/deliverables/{deliverable_id}/documents/{document_id}/download",
+    responses={**_ERR, 200: {"content": {"application/octet-stream": {}}}},
+    summary="Download an attachment of a deliverable for review (audited)",
+)
+def admin_download_deliverable_document(
+    deliverable_id: uuid.UUID,
+    document_id: uuid.UUID,
+    request: Request,
+    staff: DeliveryDep,
+    db: DbSession,
+    version: Annotated[int | None, Query(ge=1)] = None,
+) -> Response:
+    return _download_deliverable_document(
+        db,
+        request,
+        deliverable_id=deliverable_id,
+        document_id=document_id,
+        version=version,
+        actor_type=ActorType.STAFF,
+        actor_user_id=staff.user.id,
+    )
 
 
 @admin_router.post(
