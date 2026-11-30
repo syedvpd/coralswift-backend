@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.common.validation import Long
 from app.modules.applications.constants import PARTNER_LABELS, PortalStatus
@@ -29,6 +29,13 @@ class WithdrawIn(BaseModel):
     note: Long | None = None
 
 
+class SubmitApplicationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    consent: bool
+    consent_version: str | None = Field(default=None, min_length=1, max_length=50)
+
+
 class ApplicationOut(BaseModel):
     """Partner-safe view: no assignee, no reviewer reasons, no internal stage notes."""
 
@@ -45,6 +52,8 @@ class ApplicationOut(BaseModel):
     open_information_requests: int
     decision_explanation: str | None = None  # reviewer-written, partner-safe (D27)
     next_information_due: date | None = None
+    consent_version: str | None = None
+    consent_at: datetime | None = None
 
 
 class ReadinessOut(BaseModel):
@@ -81,6 +90,8 @@ def application_out(
         open_information_requests=open_requests,
         decision_explanation=decision_explanation,
         next_information_due=next_information_due,
+        consent_version=app.consent_version,
+        consent_at=app.consent_at,
     )
 
 

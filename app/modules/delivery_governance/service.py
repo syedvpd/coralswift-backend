@@ -117,6 +117,8 @@ def create_contract(db: Session, staff: StaffContext, data: ContractCreateIn) ->
     _audit_staff(
         db, staff, "contract", contract.id, "contract.created", org_id=data.organization_id
     )
+    db.commit()
+    db.refresh(contract)
     return contract
 
 
@@ -141,6 +143,8 @@ def send_contract_for_signature(
         "contract.sent_for_signature",
         org_id=contract.organization_id,
     )
+    db.commit()
+    db.refresh(contract)
     return contract
 
 
@@ -173,6 +177,8 @@ def partner_sign_contract(
         contract.document_id = data.document_id
     contract.status = ContractStatus.PARTNER_SIGNED
     _audit_partner(db, partner, "contract", contract.id, "contract.partner_signed")
+    db.commit()
+    db.refresh(contract)
     return contract
 
 
@@ -209,6 +215,8 @@ def countersign_contract(
         "contract.countersigned",
         org_id=contract.organization_id,
     )
+    db.commit()
+    db.refresh(contract)
     return contract
 
 
@@ -249,6 +257,8 @@ def submit_deliverable(
     _audit_partner(
         db, partner, "deliverable", deliv.id, "deliverable.submitted", {"milestone_id": str(ms.id)}
     )
+    db.commit()
+    db.refresh(deliv)
     return deliv
 
 
@@ -288,6 +298,8 @@ def review_deliverable(
         {"status": data.status.value},
         org_id=deliv.organization_id,
     )
+    db.commit()
+    db.refresh(deliv)
     return deliv
 
 
@@ -318,6 +330,8 @@ def add_milestone_comment(
         actor_user_id=user_id,
         organization_id=org_id,
     )
+    db.commit()
+    db.refresh(comment)
     return comment
 
 
@@ -361,6 +375,8 @@ def close_project(
         {"partner_rating": data.partner_rating},
         org_id=proj.organization_id,
     )
+    db.commit()
+    db.refresh(closure)
     return closure
 
 
@@ -394,6 +410,8 @@ def submit_invoice(db: Session, partner: PartnerContext, data: InvoiceSubmitIn) 
     db.add(inv)
     db.flush()
     _audit_partner(db, partner, "invoice", inv.id, "invoice.submitted")
+    db.commit()
+    db.refresh(inv)
     return inv
 
 
@@ -428,6 +446,8 @@ def update_invoice_status(
         {"status": data.status.value},
         org_id=inv.organization_id,
     )
+    db.commit()
+    db.refresh(inv)
     return inv
 
 
@@ -475,4 +495,6 @@ def upsert_compliance_screening(
         },
         org_id=organization_id,
     )
+    db.commit()
+    db.refresh(rec)
     return rec

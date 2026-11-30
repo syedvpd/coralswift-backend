@@ -271,3 +271,67 @@ def test_contract_signature_hash_and_terms_validation() -> None:
             ContractSignIn(signer_name="Alice", accepted_terms=False),
         )
     assert exc.value.code == "TERMS_NOT_ACCEPTED"
+
+
+def test_be1_be2_writes_call_commit() -> None:
+    from app.modules.delivery_governance.constants import ScreeningStatus
+    from app.modules.delivery_governance.schemas import ComplianceScreeningIn
+    from app.modules.opportunities.schemas import OpportunityIntakeIn
+
+    db = MagicMock()
+    staff = _staff_ctx(StaffRole.SOURCING_MANAGER)
+    opp_service.create_opportunity(
+        db, staff, OpportunityIntakeIn(title="ERP", category="erp_implementation")
+    )
+    assert db.commit.call_count == 1
+
+    db2 = MagicMock()
+    db2.get.return_value = MagicMock()
+    db2.execute.return_value.scalar_one_or_none.return_value = None
+    comp = _staff_ctx(StaffRole.COMPLIANCE_OFFICER)
+    deliv_service.upsert_compliance_screening(
+        db2,
+        comp,
+        uuid.uuid4(),
+        ComplianceScreeningIn(
+            kyc_status=ScreeningStatus.PENDING,
+            kyb_status=ScreeningStatus.PENDING,
+            sanctions_status=ScreeningStatus.PENDING,
+        ),
+    )
+    assert db2.commit.call_count == 1
+
+
+def test_be4_be6_be9_be10_guards() -> None:
+    from app.modules.applications import service as app_service
+    from app.modules.notifications.constants import TemplateKey
+    from app.modules.notifications.templates import default_template_preview
+    from app.modules.opportunities.schemas import ShortlistDecisionIn
+
+    # BE-4: submit without consent=True rejected
+    with pytest.raises(AppError) as exc_consent:
+        app_service.submit(MagicMock(), MagicMock(), MagicMock(), uuid.uuid4(), consent=False)
+    assert exc_consent.value.code == "CONSENT_REQUIRED"
+
+    # BE-9: submitter cannot approve own shortlist
+    db = MagicMock()
+    staff = _staff_ctx(StaffRole.APPROVER)
+    opp = ProjectOpportunity(
+        id=uuid.uuid4(),
+        reference="OPP-2026-0005",
+        title="Test",
+        category="cloud",
+        status=OpportunityStatus.SHORTLISTING,
+        shortlisted_by=staff.user.id,
+        created_by=uuid.uuid4(),
+    )
+    db.execute.return_value.scalar_one_or_none.return_value = opp
+    with pytest.raises(AppError) as exc_self:
+        opp_service.decide_shortlist(
+            db, staff, opp.id, ShortlistDecisionIn(approved=True, notes="ok")
+        )
+    assert exc_self.value.code == "SELF_APPROVAL_FORBIDDEN"
+
+    # BE-10: default template preview includes $link for password_reset
+    subj, text, _html, req = default_template_preview(TemplateKey.PASSWORD_RESET)
+    assert "Reset" in subj and "$link" in text and req == ["link"]

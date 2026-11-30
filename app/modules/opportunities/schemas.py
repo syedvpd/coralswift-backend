@@ -159,3 +159,35 @@ class ShortlistDecisionIn(BaseModel):
 class AwardIn(BaseModel):
     proposal_id: uuid.UUID
     notes: Long | None = None
+
+
+class ComparisonCriterionOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    weight_percent: int
+    max_score: int
+
+
+class ComparisonScoreOut(BaseModel):
+    score: str
+    rationale: str | None
+
+
+class ComparisonProposalOut(BaseModel):
+    proposal_id: uuid.UUID
+    reference: str
+    organization_id: uuid.UUID
+    status: str
+    proposed_budget: str | None
+    weighted_score: str | None
+    is_shortlisted: bool
+    shortlist_rank: int | None
+    scores: dict[uuid.UUID, ComparisonScoreOut]
+
+
+class ComparisonMatrixOut(BaseModel):
+    opportunity_id: uuid.UUID
+    reference: str
+    title: str
+    criteria: list[ComparisonCriterionOut]
+    proposals: list[ComparisonProposalOut]

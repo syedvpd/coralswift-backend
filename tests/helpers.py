@@ -162,7 +162,11 @@ def create_draft(
 def submitted_application(client: TestClient, partner: "Partner") -> str:
     complete_partner(client, partner)
     app_id = create_draft(client, partner)
-    r = client.post(f"/api/v1/partner/applications/{app_id}/submit", headers=partner.headers)
+    r = client.post(
+        f"/api/v1/partner/applications/{app_id}/submit",
+        headers=partner.headers,
+        json={"consent": True, "consent_version": "1.0"},
+    )
     assert r.status_code == 200, r.text
     return app_id
 

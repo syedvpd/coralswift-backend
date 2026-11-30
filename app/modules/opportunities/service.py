@@ -109,6 +109,8 @@ def create_opportunity(
     db.add(opp)
     db.flush()
     _audit_staff(db, staff, "opportunity", opp.id, "opportunity.created")
+    db.commit()
+    db.refresh(opp)
     return opp
 
 
@@ -144,6 +146,8 @@ def structure_opportunity(
     opp.sourcing_manager_id = staff.user.id
     opp.status = OpportunityStatus.STRUCTURING
     _audit_staff(db, staff, "opportunity", opp.id, "opportunity.structured")
+    db.commit()
+    db.refresh(opp)
     return opp
 
 
@@ -199,6 +203,8 @@ def publish_opportunity(
         "opportunity.published",
         {"visibility": data.visibility.value},
     )
+    db.commit()
+    db.refresh(opp)
     return opp
 
 
@@ -249,6 +255,7 @@ def get_partner_opportunity(
         )
     )
     _audit_partner(db, partner, "opportunity", opp.id, "opportunity.brief_viewed")
+    db.commit()
     return opp
 
 
@@ -311,6 +318,8 @@ def upsert_proposal_draft(
     prop.deliverables_plan = data.deliverables_plan
     prop.document_ids = data.document_ids or None
     _audit_partner(db, partner, "proposal", prop.id, "proposal.draft_saved")
+    db.commit()
+    db.refresh(prop)
     return prop
 
 
@@ -345,6 +354,8 @@ def submit_proposal(
     prop.locked_at = now
     prop.submitted_by = partner.user.id
     _audit_partner(db, partner, "proposal", prop.id, "proposal.submitted")
+    db.commit()
+    db.refresh(prop)
     return prop
 
 
@@ -357,6 +368,21 @@ def set_criteria_matrix(
             "Criteria weights must sum to exactly 100%",
             status_code=422,
             code="INVALID_WEIGHTS_SUM",
+        )
+    has_scores = (
+        db.execute(
+            select(ProposalScore.id)
+            .join(EvaluationCriterion, EvaluationCriterion.id == ProposalScore.criterion_id)
+            .where(EvaluationCriterion.opportunity_id == opp.id)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    if has_scores:
+        raise AppError(
+            "Cannot replace evaluation criteria after proposals have been scored",
+            status_code=409,
+            code="CRITERIA_LOCKED",
         )
     db.execute(delete(EvaluationCriterion).where(EvaluationCriterion.opportunity_id == opp.id))
     rows = []
@@ -380,6 +406,9 @@ def set_criteria_matrix(
         "opportunity.criteria_updated",
         {"count": len(rows)},
     )
+    db.commit()
+    for c in rows:
+        db.refresh(c)
     return rows
 
 
@@ -464,6 +493,8 @@ def score_proposal(
         {"weighted_score": str(prop.weighted_score)},
         org_id=prop.organization_id,
     )
+    db.commit()
+    db.refresh(prop)
     return prop
 
 
@@ -515,6 +546,8 @@ def shortlist_proposals(
         "opportunity.shortlisted",
         {"count": len(selected)},
     )
+    db.commit()
+    db.refresh(opp)
     return opp
 
 
@@ -525,6 +558,12 @@ def decide_shortlist(
     if opp.status is not OpportunityStatus.SHORTLISTING:
         raise AppError(
             "Opportunity is not awaiting shortlist decision", status_code=409, code="INVALID_STATE"
+        )
+    if opp.shortlisted_by == staff.user.id:
+        raise AppError(
+            "The submitter of a shortlist cannot approve or reject it",
+            status_code=409,
+            code="SELF_APPROVAL_FORBIDDEN",
         )
     opp.shortlist_decision_notes = data.notes
     if data.approved:
@@ -537,6 +576,8 @@ def decide_shortlist(
         opp.status = OpportunityStatus.PUBLISHED
         action = "opportunity.shortlist_rejected"
     _audit_staff(db, staff, "opportunity", opp.id, action)
+    db.commit()
+    db.refresh(opp)
     return opp
 
 
@@ -591,6 +632,8 @@ def award_opportunity(
         {"proposal_id": str(winner.id)},
         org_id=winner.organization_id,
     )
+    db.commit()
+    db.refresh(opp)
     return opp
 
 
@@ -609,6 +652,8 @@ def ask_question(
     db.add(q)
     db.flush()
     _audit_partner(db, partner, "opportunity_question", q.id, "opportunity.question_asked")
+    db.commit()
+    db.refresh(q)
     return q
 
 
@@ -641,6 +686,8 @@ def answer_question(
         {"is_public": is_public},
         org_id=q.organization_id,
     )
+    db.commit()
+    db.refresh(q)
     return q
 
 
@@ -665,6 +712,8 @@ def withdraw_proposal(
         )
     prop.status = ProposalStatus.WITHDRAWN
     _audit_partner(db, partner, "proposal", prop.id, "proposal.withdrawn")
+    db.commit()
+    db.refresh(prop)
     return prop
 
 

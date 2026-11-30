@@ -244,6 +244,52 @@ def partner_submit_deliverable(
     )
 
 
+@partner_router.get(
+    "/milestones/{milestone_id}/deliverables",
+    response_model=ApiResponse[list[DeliverableOut]],
+    responses=_ERR,
+)
+def partner_list_deliverables(
+    milestone_id: uuid.UUID, partner: PartnerDep, db: DbSession
+) -> ApiResponse[list[DeliverableOut]]:
+    ms, _ = service._partner_milestone(db, partner, milestone_id)
+    rows = (
+        db.execute(
+            select(MilestoneDeliverable)
+            .where(
+                MilestoneDeliverable.milestone_id == ms.id,
+                MilestoneDeliverable.organization_id == partner.organization_id,
+            )
+            .order_by(MilestoneDeliverable.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return ok([_deliv_out(d) for d in rows])
+
+
+@admin_router.get(
+    "/milestones/{milestone_id}/deliverables",
+    response_model=ApiResponse[list[DeliverableOut]],
+    responses=_ERR,
+)
+def admin_list_deliverables(
+    milestone_id: uuid.UUID, staff: DeliveryDep, db: DbSession
+) -> ApiResponse[list[DeliverableOut]]:
+    if db.get(ProjectMilestone, milestone_id) is None:
+        raise NotFoundError("Milestone not found")
+    rows = (
+        db.execute(
+            select(MilestoneDeliverable)
+            .where(MilestoneDeliverable.milestone_id == milestone_id)
+            .order_by(MilestoneDeliverable.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return ok([_deliv_out(d) for d in rows])
+
+
 @admin_router.post(
     "/deliverables/{deliverable_id}/review",
     response_model=ApiResponse[DeliverableOut],

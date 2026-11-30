@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -53,6 +54,12 @@ class PortalApplication(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     submission_count: Mapped[int] = mapped_column(Integer, default=0)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consent_accepted: Mapped[bool | None] = mapped_column(Boolean)
+    consent_version: Mapped[str | None] = mapped_column(String(50))
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consent_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
 
     __table_args__ = (
         # Technical guard against duplicate/concurrent applications (business rule unconfirmed).

@@ -16,6 +16,7 @@ from app.modules.applications.schemas import (
     DraftUpdate,
     PartnerHistoryItem,
     ReadinessOut,
+    SubmitApplicationIn,
     WithdrawIn,
     application_out,
     partner_history_item,
@@ -120,13 +121,21 @@ def get_readiness(
 )
 def submit(
     application_id: uuid.UUID,
+    payload: SubmitApplicationIn,
     request: Request,
     ctx: PartnerDep,
     db: DbSession,
     settings: SettingsDep,
     background: BackgroundTasks,
 ) -> ApiResponse[ApplicationOut]:
-    app = service.submit(db, settings, ctx, application_id)
+    app = service.submit(
+        db,
+        settings,
+        ctx,
+        application_id,
+        consent=payload.consent,
+        consent_version=payload.consent_version,
+    )
     _dispatch(request, settings, background)
     return ok(_out(db, app), "Application submitted")
 

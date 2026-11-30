@@ -371,8 +371,20 @@ def _take_submission(
 
 
 def submit(
-    db: Session, settings: Settings, ctx: PartnerContext, application_id: uuid.UUID
+    db: Session,
+    settings: Settings,
+    ctx: PartnerContext,
+    application_id: uuid.UUID,
+    *,
+    consent: bool = False,
+    consent_version: str | None = None,
 ) -> PortalApplication:
+    if consent is not True:
+        raise AppError(
+            "Explicit consent is required to submit an application",
+            status_code=422,
+            code="CONSENT_REQUIRED",
+        )
     app = lock_application(db, application_id, ctx.organization_id)
     if app.status is not PortalStatus.DRAFT:
         raise invalid()
@@ -388,11 +400,16 @@ def submit(
                 {"field": "documents", "missing": ready.missing_document_categories},
             ],
         )
+    now = utcnow()
+    app.consent_accepted = True
+    app.consent_version = consent_version or settings.privacy_notice_version
+    app.consent_at = now
+    app.consent_user_id = ctx.user.id
     _take_submission(db, app, org, ctx.user)
     transition(
         db, settings, app=app, target=PortalStatus.SUBMITTED, actor=Actor.PARTNER, user=ctx.user
     )
-    app.submitted_at = utcnow()
+    app.submitted_at = now
     row_id = app.id
     for u in partner_users(db, org.id):
         queue_notification(

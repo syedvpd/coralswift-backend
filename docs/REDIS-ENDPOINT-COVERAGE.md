@@ -3,7 +3,7 @@
 Generated: `python scripts/route_inventory.py --markdown > docs/REDIS-ENDPOINT-COVERAGE.md`.
 `tests/unit/test_route_inventory.py` fails if this file is stale or an endpoint is unclassified.
 
-Routes: 325. Cached: 18. Redis rate-limited: 39.
+Routes: 328. Cached: 18. Redis rate-limited: 39.
 
 Cache classification is per request: authentication, role and organisation checks run before any cache lookup. Partner keys include user + organisation + membership role; staff keys include user + role.
 
@@ -83,6 +83,7 @@ Cache classification is per request: authentication, role and organisation check
 | POST | `/api/v1/admin/meetings/{enquiry_id}/confirm` | engagement.router | admin | staff session | business_development_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/meetings/{enquiry_id}/decline` | engagement.router | admin | staff session | business_development_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/milestones/{milestone_id}/comments` | delivery_governance.router | admin | staff session | delivery_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| GET | `/api/v1/admin/milestones/{milestone_id}/deliverables` | delivery_governance.router | admin | staff session | delivery_manager, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
 | GET | `/api/v1/admin/notification-templates` | admin.ops_router | admin | staff session | super_administrator | - | no-cache | - | - | - | Admin working list/config: low repetition or read-your-writes expected |
 | GET | `/api/v1/admin/notification-templates/placeholders` | admin.ops_router | admin | staff session | super_administrator | - | no-cache | - | - | - | Admin working list/config: low repetition or read-your-writes expected |
 | DELETE | `/api/v1/admin/notification-templates/{key}` | admin.ops_router | admin | staff session | super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
@@ -101,6 +102,7 @@ Cache classification is per request: authentication, role and organisation check
 | GET | `/api/v1/admin/opportunities/{opp_id}` | opportunities.router | admin | staff session | approver, sourcing_manager, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
 | POST | `/api/v1/admin/opportunities/{opp_id}/award` | opportunities.router | admin | staff session | approver, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/admin/opportunities/{opp_id}/comparison` | opportunities.router | admin | staff session | approver, sourcing_manager, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
+| GET | `/api/v1/admin/opportunities/{opp_id}/criteria` | opportunities.router | admin | staff session | approver, sourcing_manager, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
 | PUT | `/api/v1/admin/opportunities/{opp_id}/criteria` | opportunities.router | admin | staff session | sourcing_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/admin/opportunities/{opp_id}/proposals` | opportunities.router | admin | staff session | approver, sourcing_manager, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
 | POST | `/api/v1/admin/opportunities/{opp_id}/publish` | opportunities.router | admin | staff session | sourcing_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
@@ -218,6 +220,7 @@ Cache classification is per request: authentication, role and organisation check
 | POST | `/api/v1/partner/messages/{message_id}/unread` | collaboration.partner_router | partner | partner session | - | yes | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/partner/milestones/{milestone_id}/comments` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | Evaluated, not cached: per-request authorization/ownership checks, correctness first |
 | POST | `/api/v1/partner/milestones/{milestone_id}/comments` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| GET | `/api/v1/partner/milestones/{milestone_id}/deliverables` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | Evaluated, not cached: per-request authorization/ownership checks, correctness first |
 | POST | `/api/v1/partner/milestones/{milestone_id}/deliverables` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/partner/notification-preferences` | partner_team.router | partner | partner session | - | yes | no-cache | - | - | - | Profile/account/permission state or multi-table detail; freshness over hit rate |
 | PUT | `/api/v1/partner/notification-preferences` | partner_team.router | partner | partner session | - | yes | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |

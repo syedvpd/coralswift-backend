@@ -214,3 +214,13 @@ def render_override(
         out_html = "".join(f"<p>{escape(line)}</p>" for line in out_text.split(NL))
         out_html = f"<html><body>{out_html}</body></html>"
     return Template(subject).safe_substitute(safe).replace(NL, " "), out_text, out_html
+
+
+def default_template_preview(key: TemplateKey) -> tuple[str, str, str, list[str]]:
+    """Return (default_subject, default_text_body, default_html_body, required_placeholders)."""
+    ctx = {name: f"${name}" for name in ALLOWED_PLACEHOLDERS}
+    ctx["subject"] = "$subject"
+    ctx["body"] = "$body"
+    subject, text, html = render(key, ctx)
+    required = ["link"] if key.value in _ONE_TIME_LINK_KEYS else []
+    return subject, text, html, required

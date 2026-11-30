@@ -20,6 +20,7 @@ from app.modules.auth.dependencies import (
 from app.modules.opportunities import service
 from app.modules.opportunities.constants import OpportunityStatus
 from app.modules.opportunities.models import (
+    EvaluationCriterion,
     OpportunityQuestion,
     ProjectOpportunity,
     ProjectProposal,
@@ -27,6 +28,7 @@ from app.modules.opportunities.models import (
 from app.modules.opportunities.schemas import (
     AnswerIn,
     AwardIn,
+    ComparisonMatrixOut,
     CriteriaMatrixIn,
     CriterionOut,
     OpportunityIntakeIn,
@@ -179,6 +181,37 @@ def publish_opportunity(
     return ok(_opp_out(service.publish_opportunity(db, staff, opp_id, payload)), "Published")
 
 
+@admin_router.get(
+    "/{opp_id}/criteria", response_model=ApiResponse[list[CriterionOut]], responses=_ERR
+)
+def get_criteria(
+    opp_id: uuid.UUID, staff: SourcingOrApproverDep, db: DbSession
+) -> ApiResponse[list[CriterionOut]]:
+    service._get_opp(db, opp_id)
+    rows = (
+        db.execute(
+            select(EvaluationCriterion)
+            .where(EvaluationCriterion.opportunity_id == opp_id)
+            .order_by(EvaluationCriterion.position)
+        )
+        .scalars()
+        .all()
+    )
+    return ok(
+        [
+            CriterionOut(
+                id=c.id,
+                name=c.name,
+                description=c.description,
+                weight_percent=c.weight_percent,
+                max_score=c.max_score,
+                position=c.position,
+            )
+            for c in rows
+        ]
+    )
+
+
 @admin_router.put(
     "/{opp_id}/criteria", response_model=ApiResponse[list[CriterionOut]], responses=_ERR
 )
@@ -231,12 +264,12 @@ def score_proposal(
 
 
 @admin_router.get(
-    "/{opp_id}/comparison", response_model=ApiResponse[dict[str, Any]], responses=_ERR
+    "/{opp_id}/comparison", response_model=ApiResponse[ComparisonMatrixOut], responses=_ERR
 )
 def comparison_matrix(
     opp_id: uuid.UUID, staff: SourcingOrApproverDep, db: DbSession
-) -> ApiResponse[dict[str, Any]]:
-    return ok(service.comparison_matrix(db, opp_id))
+) -> ApiResponse[ComparisonMatrixOut]:
+    return ok(ComparisonMatrixOut.model_validate(service.comparison_matrix(db, opp_id)))
 
 
 @admin_router.post(

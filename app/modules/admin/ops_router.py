@@ -48,6 +48,7 @@ from app.modules.notifications.models import Notification
 from app.modules.notifications.service import dispatch_notifications
 from app.modules.notifications.templates import (
     ALLOWED_PLACEHOLDERS,
+    default_template_preview,
     render_override,
     validate_template,
 )
@@ -195,6 +196,10 @@ class TemplateOut(BaseModel):
     subject: str | None
     text_body: str | None
     html_body: str | None
+    default_subject: str | None = None
+    default_text_body: str | None = None
+    default_html_body: str | None = None
+    required_placeholders: list[str] = Field(default_factory=list)
 
 
 class TemplatePlaceholderOut(BaseModel):
@@ -219,6 +224,7 @@ def list_templates(staff: SuperAdminDep, db: DbSession) -> ApiResponse[list[Temp
     out = []
     for k in TemplateKey:
         t = custom.get(k.value)
+        def_subj, def_text, def_html, req = default_template_preview(k)
         out.append(
             TemplateOut(
                 key=k.value,
@@ -227,6 +233,10 @@ def list_templates(staff: SuperAdminDep, db: DbSession) -> ApiResponse[list[Temp
                 subject=t.subject if t else None,
                 text_body=t.text_body if t else None,
                 html_body=t.html_body if t else None,
+                default_subject=def_subj,
+                default_text_body=def_text,
+                default_html_body=def_html,
+                required_placeholders=req,
             )
         )
     return ok(out)
@@ -288,6 +298,7 @@ def put_template(
         actor_user_id=staff.user.id,
     )
     db.commit()
+    def_subj, def_text, def_html, req = default_template_preview(k)
     return ok(
         TemplateOut(
             key=k.value,
@@ -296,6 +307,10 @@ def put_template(
             subject=row.subject,
             text_body=row.text_body,
             html_body=row.html_body,
+            default_subject=def_subj,
+            default_text_body=def_text,
+            default_html_body=def_html,
+            required_placeholders=req,
         )
     )
 
@@ -412,6 +427,7 @@ def activate_template_version(
         actor_user_id=staff.user.id,
     )
     db.commit()
+    def_subj, def_text, def_html, req = default_template_preview(k)
     return ok(
         TemplateOut(
             key=k.value,
@@ -420,6 +436,10 @@ def activate_template_version(
             subject=row.subject,
             text_body=row.text_body,
             html_body=row.html_body,
+            default_subject=def_subj,
+            default_text_body=def_text,
+            default_html_body=def_html,
+            required_placeholders=req,
         )
     )
 
