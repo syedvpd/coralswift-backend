@@ -191,9 +191,17 @@ def test_replayed_token_rejected() -> None:
 def test_hostname_allowed_and_case_insensitive() -> None:
     verifier = _make_verifier(
         lambda _: httpx.Response(200, json={"success": True, "hostname": "CoralSwift.Com"}),
-        allowed_hostnames=["coralswift.com", "coral-swift.vercel.app"],
+        allowed_hostnames=["coralswift.com", "https://cs-iota-lake.vercel.app/"],
     )
     assert verifier.verify("tok", "1.2.3.4") is True
+
+    verifier_vercel = _make_verifier(
+        lambda _: httpx.Response(
+            200, json={"success": True, "hostname": "cs-iota-lake.vercel.app"}
+        ),
+        allowed_hostnames=["https://cs-iota-lake.vercel.app/"],
+    )
+    assert verifier_vercel.verify("tok", "1.2.3.4") is True
 
 
 def test_wrong_hostname_rejected() -> None:
