@@ -384,3 +384,23 @@ def test_deliverable_download_org_and_attachment_guards() -> None:
             actor_type=ActorType.STAFF,
             actor_user_id=uuid.uuid4(),
         )
+
+
+def test_be13_be14_be17_helpers() -> None:
+    from app.modules.admin.feed import notify_staff_or_admins
+    from app.modules.notifications.constants import TemplateKey
+    from app.modules.notifications.templates import default_template_preview
+    from app.modules.partner_documents.constants import REQUIRED_CATEGORIES, PartnerDocCategory
+
+    # BE-13: deliverable category is excluded from evidence readiness
+    assert PartnerDocCategory.DELIVERABLE not in REQUIRED_CATEGORIES
+
+    # BE-14: notify_staff_or_admins notifies assigned user directly
+    db = MagicMock()
+    uid = uuid.uuid4()
+    notify_staff_or_admins(db, assigned_user_id=uid, kind="application", title="Submitted")
+    assert db.add.call_count == 1
+
+    # BE-17: award template renders cleanly
+    subj, text, _html, req = default_template_preview(TemplateKey.OPPORTUNITY_AWARDED)
+    assert "awarded" in subj.lower() and "awarded" in text.lower() and req == []

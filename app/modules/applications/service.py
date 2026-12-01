@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.common.utilities import utcnow
 from app.core.config import Settings
 from app.core.exceptions import AppError, NotFoundError
+from app.modules.admin.feed import notify_staff_or_admins
 from app.modules.applications.constants import (
     APPLICATION_SEQUENCE,
     PARTNER_LABELS,
@@ -434,6 +435,14 @@ def submit(
             },
             dedupe_key=f"app-submitted-internal:{row_id}:{app.submission_count}:{address.lower()}",
         )
+    notify_staff_or_admins(
+        db,
+        assigned_user_id=app.assigned_reviewer_id,
+        kind="application",
+        title=f"Application {app.reference} submitted",
+        record_type="portal_application",
+        record_id=app.id,
+    )
     db.commit()
     return app
 
@@ -516,6 +525,14 @@ def resubmit(
             context={"reference": app.reference},
             dedupe_key=f"app-resubmitted:{app.id}:{app.submission_count}:{address.lower()}",
         )
+    notify_staff_or_admins(
+        db,
+        assigned_user_id=app.assigned_reviewer_id,
+        kind="application",
+        title=f"Application {app.reference} resubmitted",
+        record_type="portal_application",
+        record_id=app.id,
+    )
     db.commit()
     return app
 

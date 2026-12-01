@@ -216,6 +216,7 @@ def list_documents(
         .where(
             PartnerDocument.organization_id == organization_id,
             PartnerDocument.status == DocStatus.ACTIVE,
+            PartnerDocument.category != PartnerDocCategory.DELIVERABLE,
         )
         .order_by(PartnerDocument.created_at)
     ).scalars()

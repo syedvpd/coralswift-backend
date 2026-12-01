@@ -116,6 +116,12 @@ def _portal_lines(key: TemplateKey, ctx: dict[str, str]) -> tuple[str, list[str]
             f"Your profile change request was {ctx.get('status_label', '').lower()}.",
             PORTAL_NOTE,
         ]
+    if key is TemplateKey.OPPORTUNITY_AWARDED:
+        return f"Opportunity {ref} awarded to your organization", [
+            greet,
+            f"Your proposal for opportunity {ref} has been awarded.",
+            PORTAL_NOTE,
+        ]
     return f"Decision recorded for application {ref}", [  # APPLICATION_DECISION
         greet,
         f"A decision was recorded on application {ref}: {ctx.get('status_label', '')}.",

@@ -93,6 +93,17 @@ def create_enquiry(
     db.flush()
     log_activity(db, "enquiry", enquiry.id, "enquiry.submitted", {"type": enquiry_type.value})
     sla_hours = apply_routing(db, enquiry, now)
+    from app.modules.admin.feed import notify_staff_or_admins
+
+    notify_staff_or_admins(
+        db,
+        assigned_user_id=enquiry.assigned_user_id,
+        kind="enquiry",
+        title=f"New enquiry {reference}",
+        record_type="enquiry",
+        record_id=enquiry.id,
+        is_strategic=enquiry_type is EnquiryType.STRATEGIC,
+    )
     promise = sla_hours if sla_hours and cfg.is_true(db, "ack_promise_enabled") else None
     queue_submission_notifications(
         db,

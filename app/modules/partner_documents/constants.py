@@ -12,11 +12,14 @@ class PartnerDocCategory(enum.StrEnum):
     INFRASTRUCTURE_SUMMARY = "infrastructure_summary"
     CLIENT_REFERENCES = "client_references"
     AUTHORIZED_CONTACT = "authorized_contact"
+    DELIVERABLE = "deliverable"
 
 
-# Required before an application can be submitted (authorized_contact is optional).
+# Required before an application can be submitted (authorized_contact and deliverable are excluded).
 REQUIRED_CATEGORIES = tuple(
-    c for c in PartnerDocCategory if c is not PartnerDocCategory.AUTHORIZED_CONTACT
+    c
+    for c in PartnerDocCategory
+    if c not in (PartnerDocCategory.AUTHORIZED_CONTACT, PartnerDocCategory.DELIVERABLE)
 )
 
 

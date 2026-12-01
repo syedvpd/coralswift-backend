@@ -11,9 +11,12 @@ from sqlalchemy.orm import Session
 
 from app.common.utilities import utcnow
 from app.core.exceptions import AppError, NotFoundError
+from app.modules.applications.service import partner_users
 from app.modules.auth.dependencies import PartnerContext, StaffContext
 from app.modules.enquiries.activity import log_activity
 from app.modules.enquiries.constants import ActorType
+from app.modules.notifications.constants import NotificationType, TemplateKey
+from app.modules.notifications.service import queue_notification
 from app.modules.opportunities.constants import (
     OpportunityStatus,
     OpportunityVisibility,
@@ -632,6 +635,15 @@ def award_opportunity(
         {"proposal_id": str(winner.id)},
         org_id=winner.organization_id,
     )
+    for u in partner_users(db, winner.organization_id):
+        queue_notification(
+            db,
+            recipient=u.email,
+            kind=NotificationType.APPLICATION,
+            template=TemplateKey.OPPORTUNITY_AWARDED,
+            context={"reference": opp.reference, "name": u.full_name},
+            dedupe_key=f"opp-awarded:{opp.id}:{winner.id}:{u.id}",
+        )
     db.commit()
     db.refresh(opp)
     return opp
@@ -741,6 +753,16 @@ def comparison_matrix(db: Session, opp_id: uuid.UUID) -> dict[str, Any]:
         .all()
     )
     prop_ids = [p.id for p in proposals]
+    org_ids = list({p.organization_id for p in proposals})
+    org_names: dict[uuid.UUID, str] = {}
+    if org_ids:
+        org_names = dict(
+            db.execute(
+                select(PartnerOrganization.id, PartnerOrganization.legal_name).where(
+                    PartnerOrganization.id.in_(org_ids)
+                )
+            ).all()
+        )
     scores_by_prop: dict[uuid.UUID, dict[uuid.UUID, dict[str, Any]]] = {}
     if prop_ids:
         for s in db.execute(
@@ -768,6 +790,7 @@ def comparison_matrix(db: Session, opp_id: uuid.UUID) -> dict[str, Any]:
                 "proposal_id": p.id,
                 "reference": p.reference,
                 "organization_id": p.organization_id,
+                "organization_name": org_names.get(p.organization_id),
                 "status": p.status.value,
                 "proposed_budget": str(p.proposed_budget)
                 if p.proposed_budget is not None

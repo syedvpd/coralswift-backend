@@ -133,6 +133,16 @@ def respond(
             context={"reference": app.reference},
             dedupe_key=f"partner-response:{reply.id}:{address.lower()}",
         )
+    from app.modules.admin.feed import notify_staff_or_admins
+
+    notify_staff_or_admins(
+        db,
+        assigned_user_id=app.assigned_reviewer_id,
+        kind="application",
+        title=f"Partner responded on {app.reference}",
+        record_type="portal_application",
+        record_id=app.id,
+    )
     db.commit()
     return reply
 

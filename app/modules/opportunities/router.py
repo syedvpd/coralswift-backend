@@ -43,6 +43,7 @@ from app.modules.opportunities.schemas import (
     ShortlistDecisionIn,
     ShortlistIn,
 )
+from app.modules.organizations.models import PartnerOrganization
 
 admin_router = APIRouter(prefix="/admin/opportunities", tags=["admin-opportunities"])
 partner_router = APIRouter(prefix="/partner", tags=["partner-opportunities"])
@@ -90,12 +91,26 @@ def _opp_out(o: ProjectOpportunity) -> OpportunityOut:
     )
 
 
-def _prop_out(p: ProjectProposal) -> ProposalOut:
+def _org_names(db: DbSession, org_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    unique = list(set(org_ids))
+    if not unique:
+        return {}
+    return dict(
+        db.execute(
+            select(PartnerOrganization.id, PartnerOrganization.legal_name).where(
+                PartnerOrganization.id.in_(unique)
+            )
+        ).all()
+    )
+
+
+def _prop_out(p: ProjectProposal, org_name: str | None = None) -> ProposalOut:
     return ProposalOut(
         id=p.id,
         reference=p.reference,
         opportunity_id=p.opportunity_id,
         organization_id=p.organization_id,
+        organization_name=org_name,
         status=p.status,
         technical_approach=p.technical_approach,
         proposed_timeline=p.proposed_timeline,
@@ -128,7 +143,14 @@ def _q_out(q: OpportunityQuestion) -> QuestionOut:
 
 
 # ================================================================ Admin / Sourcing / Approver
-@admin_router.post("", status_code=201, response_model=ApiResponse[OpportunityOut], responses=_ERR)
+@admin_router.post(
+    "",
+    status_code=201,
+    response_model=ApiResponse[OpportunityOut],
+    responses=_ERR,
+    summary="Create an opportunity (roles: sourcing_manager, super_administrator)",
+    description="Creates a new opportunity in `intake` status.",
+)
 def create_opportunity(
     payload: OpportunityIntakeIn, staff: SourcingDep, db: DbSession
 ) -> ApiResponse[OpportunityOut]:
@@ -166,7 +188,11 @@ def get_opportunity(
 
 
 @admin_router.patch(
-    "/{opp_id}/structure", response_model=ApiResponse[OpportunityOut], responses=_ERR
+    "/{opp_id}/structure",
+    response_model=ApiResponse[OpportunityOut],
+    responses=_ERR,
+    summary="Structure an opportunity (roles: sourcing_manager, super_administrator)",
+    description="Transitions opportunity `intake` / `structuring` -> `structuring`.",
 )
 def structure_opportunity(
     opp_id: uuid.UUID, payload: OpportunityStructureIn, staff: SourcingDep, db: DbSession
@@ -174,7 +200,13 @@ def structure_opportunity(
     return ok(_opp_out(service.structure_opportunity(db, staff, opp_id, payload)), "Structured")
 
 
-@admin_router.post("/{opp_id}/publish", response_model=ApiResponse[OpportunityOut], responses=_ERR)
+@admin_router.post(
+    "/{opp_id}/publish",
+    response_model=ApiResponse[OpportunityOut],
+    responses=_ERR,
+    summary="Publish an opportunity (roles: sourcing_manager, super_administrator)",
+    description="Transitions opportunity `structuring` -> `published`. Proposals unchanged.",
+)
 def publish_opportunity(
     opp_id: uuid.UUID, payload: OpportunityPublishIn, staff: SourcingDep, db: DbSession
 ) -> ApiResponse[OpportunityOut]:
@@ -251,16 +283,23 @@ def list_opportunity_proposals(
         .scalars()
         .all()
     )
-    return ok([_prop_out(p) for p in rows])
+    names = _org_names(db, [p.organization_id for p in rows])
+    return ok([_prop_out(p, names.get(p.organization_id)) for p in rows])
 
 
 @admin_router.post(
-    "/proposals/{proposal_id}/scores", response_model=ApiResponse[ProposalOut], responses=_ERR
+    "/proposals/{proposal_id}/scores",
+    response_model=ApiResponse[ProposalOut],
+    responses=_ERR,
+    summary="Score a proposal (roles: sourcing_manager, super_administrator)",
+    description="Records criterion scores and sets proposal status to `under_evaluation`.",
 )
 def score_proposal(
     proposal_id: uuid.UUID, payload: ProposalScoresIn, staff: SourcingDep, db: DbSession
 ) -> ApiResponse[ProposalOut]:
-    return ok(_prop_out(service.score_proposal(db, staff, proposal_id, payload)), "Proposal scored")
+    p = service.score_proposal(db, staff, proposal_id, payload)
+    names = _org_names(db, [p.organization_id])
+    return ok(_prop_out(p, names.get(p.organization_id)), "Proposal scored")
 
 
 @admin_router.get(
@@ -273,7 +312,14 @@ def comparison_matrix(
 
 
 @admin_router.post(
-    "/{opp_id}/shortlist", response_model=ApiResponse[OpportunityOut], responses=_ERR
+    "/{opp_id}/shortlist",
+    response_model=ApiResponse[OpportunityOut],
+    responses=_ERR,
+    summary="Shortlist proposals (roles: sourcing_manager, super_administrator)",
+    description=(
+        "Transitions opportunity `published` -> `shortlisting`; "
+        "selected proposals -> `shortlisted`, deselected -> `under_evaluation`."
+    ),
 )
 def shortlist_proposals(
     opp_id: uuid.UUID, payload: ShortlistIn, staff: SourcingDep, db: DbSession
@@ -282,7 +328,14 @@ def shortlist_proposals(
 
 
 @admin_router.post(
-    "/{opp_id}/shortlist/decision", response_model=ApiResponse[OpportunityOut], responses=_ERR
+    "/{opp_id}/shortlist/decision",
+    response_model=ApiResponse[OpportunityOut],
+    responses=_ERR,
+    summary="Approve or reject shortlist (roles: approver, super_administrator)",
+    description=(
+        "Blocks self-approval (409 SELF_APPROVAL_FORBIDDEN). "
+        "Approved keeps opportunity `shortlisting`; rejected returns opportunity to `published`."
+    ),
 )
 def decide_shortlist(
     opp_id: uuid.UUID, payload: ShortlistDecisionIn, staff: ApproverDep, db: DbSession
@@ -293,7 +346,16 @@ def decide_shortlist(
     )
 
 
-@admin_router.post("/{opp_id}/award", response_model=ApiResponse[OpportunityOut], responses=_ERR)
+@admin_router.post(
+    "/{opp_id}/award",
+    response_model=ApiResponse[OpportunityOut],
+    responses=_ERR,
+    summary="Award opportunity to a shortlisted proposal (roles: approver, super_administrator)",
+    description=(
+        "Requires approved shortlist. Transitions opportunity -> `awarded`, "
+        "winning proposal -> `awarded`, other active proposals -> `rejected`."
+    ),
+)
 def award_opportunity(
     opp_id: uuid.UUID, payload: AwardIn, staff: ApproverDep, db: DbSession
 ) -> ApiResponse[OpportunityOut]:
@@ -459,4 +521,7 @@ def partner_list_proposals(
         .scalars()
         .all()
     )
-    return ok([_prop_out(p) for p in rows], meta=page_meta(page, total))
+    names = _org_names(db, [p.organization_id for p in rows])
+    return ok(
+        [_prop_out(p, names.get(p.organization_id)) for p in rows], meta=page_meta(page, total)
+    )

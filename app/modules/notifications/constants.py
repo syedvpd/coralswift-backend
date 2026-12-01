@@ -38,3 +38,4 @@ class TemplateKey(enum.StrEnum):
     EXPIRY_REMINDER = "expiry_reminder"
     PROFILE_CHANGE_DECISION = "profile_change_decision"
     STAFF_REPLY = "staff_reply"
+    OPPORTUNITY_AWARDED = "opportunity_awarded"

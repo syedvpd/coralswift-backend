@@ -15,7 +15,9 @@ from app.common.utilities import utcnow
 from app.core.exceptions import NotFoundError
 from app.database.dependencies import DbSession
 from app.modules.admin.models import StaffNotification
+from app.modules.auth.constants import StaffRole, UserStatus
 from app.modules.auth.dependencies import StaffContext, require_staff
+from app.modules.auth.models import User
 
 router = APIRouter(prefix="/admin/feed", tags=["admin-feed"])
 _ERR: dict[int | str, dict[str, Any]] = {
@@ -48,6 +50,42 @@ def notify_staff(
         )
     )
     db.flush()
+
+
+def notify_staff_or_admins(
+    db: Session,
+    *,
+    assigned_user_id: uuid.UUID | None,
+    kind: str,
+    title: str,
+    record_type: str | None = None,
+    record_id: uuid.UUID | None = None,
+    is_strategic: bool = False,
+) -> None:
+    """Notify the assigned staff user, or all active super administrators if unassigned."""
+    if assigned_user_id is not None:
+        targets = [assigned_user_id]
+    else:
+        targets = list(
+            db.execute(
+                select(User.id).where(
+                    User.status == UserStatus.ACTIVE,
+                    User.staff_role == StaffRole.SUPER_ADMINISTRATOR,
+                )
+            )
+            .scalars()
+            .all()
+        )
+    for uid in dict.fromkeys(targets):
+        notify_staff(
+            db,
+            uid,
+            kind,
+            title,
+            record_type=record_type,
+            record_id=record_id,
+            is_strategic=is_strategic,
+        )
 
 
 class FeedItemOut(BaseModel):

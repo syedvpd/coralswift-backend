@@ -119,6 +119,7 @@ class ProposalOut(BaseModel):
     reference: str
     opportunity_id: uuid.UUID
     organization_id: uuid.UUID
+    organization_name: str | None = None
     status: ProposalStatus
     technical_approach: str | None
     proposed_timeline: str | None
@@ -177,6 +178,7 @@ class ComparisonProposalOut(BaseModel):
     proposal_id: uuid.UUID
     reference: str
     organization_id: uuid.UUID
+    organization_name: str | None = None
     status: str
     proposed_budget: str | None
     weighted_score: str | None

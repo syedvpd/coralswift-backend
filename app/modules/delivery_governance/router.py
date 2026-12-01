@@ -3,12 +3,14 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from sqlalchemy import select
 
 from app.common.pagination import PageDep, page_meta
 from app.common.responses import ApiResponse, ErrorResponse, ok
+from app.core.config import Settings, get_settings
 from app.core.exceptions import NotFoundError
+from app.core.protection import rate_limit
 from app.database.dependencies import DbSession
 from app.modules.auth.constants import StaffRole
 from app.modules.auth.dependencies import (
@@ -21,7 +23,7 @@ from app.modules.auth.dependencies import (
 )
 from app.modules.collaboration.models import PartnerProject, ProjectMilestone
 from app.modules.delivery_governance import service
-from app.modules.delivery_governance.constants import InvoiceStatus
+from app.modules.delivery_governance.constants import ContractStatus, InvoiceStatus
 from app.modules.delivery_governance.models import (
     MilestoneComment,
     MilestoneDeliverable,
@@ -50,6 +52,8 @@ from app.modules.delivery_governance.schemas import (
 from app.modules.documents.audit import audit_denied_download
 from app.modules.enquiries.constants import ActorType
 from app.modules.partner_documents import service as doc_service
+from app.modules.partner_documents.constants import PartnerDocCategory
+from app.modules.partner_documents.schemas import DocumentOut, document_out
 
 admin_router = APIRouter(prefix="/admin", tags=["admin-delivery-governance"])
 partner_router = APIRouter(prefix="/partner", tags=["partner-delivery-governance"])
@@ -154,7 +158,15 @@ def _invoice_out(i: ProjectInvoice) -> InvoiceOut:
 
 # ================================================================ Admin: Contracts (Step 8)
 @admin_router.post(
-    "/contracts", status_code=201, response_model=ApiResponse[ContractOut], responses=_ERR
+    "/contracts",
+    status_code=201,
+    response_model=ApiResponse[ContractOut],
+    responses=_ERR,
+    summary="Create a draft contract",
+    description=(
+        "Allowed roles: sourcing_manager, approver, delivery_manager, super_administrator. "
+        "Creates a contract in `draft` status (hidden from partners until sent)."
+    ),
 )
 def admin_create_contract(
     payload: ContractCreateIn, staff: ContractAdminDep, db: DbSession
@@ -176,7 +188,14 @@ def admin_list_contracts(
 
 
 @admin_router.post(
-    "/contracts/{contract_id}/send", response_model=ApiResponse[ContractOut], responses=_ERR
+    "/contracts/{contract_id}/send",
+    response_model=ApiResponse[ContractOut],
+    responses=_ERR,
+    summary="Send a draft contract to the partner for signature",
+    description=(
+        "Allowed roles: sourcing_manager, approver, delivery_manager, super_administrator. "
+        "Transitions contract `draft` -> `sent_for_signature`."
+    ),
 )
 def admin_send_contract(
     contract_id: uuid.UUID, staff: ContractAdminDep, db: DbSession
@@ -191,6 +210,11 @@ def admin_send_contract(
     "/contracts/{contract_id}/countersign",
     response_model=ApiResponse[ContractOut],
     responses=_ERR,
+    summary="Countersign a partner-signed contract",
+    description=(
+        "Allowed roles: sourcing_manager, approver, delivery_manager, super_administrator. "
+        "Transitions contract `partner_signed` -> `active`."
+    ),
 )
 def admin_countersign_contract(
     contract_id: uuid.UUID, payload: ContractSignIn, staff: ContractAdminDep, db: DbSession
@@ -209,7 +233,10 @@ def partner_list_contracts(
     rows = (
         db.execute(
             select(ProjectContract)
-            .where(ProjectContract.organization_id == partner.organization_id)
+            .where(
+                ProjectContract.organization_id == partner.organization_id,
+                ProjectContract.status != ContractStatus.DRAFT,
+            )
             .order_by(ProjectContract.created_at.desc())
         )
         .scalars()
@@ -232,6 +259,37 @@ def partner_sign_contract(
 
 
 # ================================================================ Step 9: Deliverables & Comments
+@partner_router.post(
+    "/deliverables/upload",
+    status_code=201,
+    response_model=ApiResponse[DocumentOut],
+    dependencies=[Depends(rate_limit("partner-upload", 2))],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Upload a deliverable attachment (excluded from verification evidence)",
+    description=(
+        "Returns a `document_id` (`id`) to pass in `document_ids` "
+        "when submitting a milestone deliverable."
+    ),
+)
+def partner_upload_deliverable_file(
+    request: Request,
+    partner: PartnerDep,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile, File(description="pdf, png, jpg, docx or xlsx")],
+) -> ApiResponse[DocumentOut]:
+    doc, version = doc_service.upload_new(
+        db,
+        request.app.state.storage,
+        settings,
+        partner,
+        upload=file,
+        category=PartnerDocCategory.DELIVERABLE,
+        expires_on=None,
+    )
+    return ok(document_out(doc, version), "Deliverable file uploaded")
+
+
 @partner_router.post(
     "/milestones/{milestone_id}/deliverables",
     status_code=201,
