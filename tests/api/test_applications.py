@@ -49,14 +49,17 @@ def test_submit_requires_complete_profile_and_documents(
 ) -> None:
     p = onboard_partner(client, db, settings, email)
     app_id = create_draft(client, p)
-    r = client.post(f"{A}/{app_id}/submit", headers=p.headers)
+    r = client.post(f"{A}/{app_id}/submit", headers=p.headers, json={"consent": True})
     assert r.status_code == 422 and r.json()["error"]["code"] == "APPLICATION_INCOMPLETE"
     details = {d["field"]: d["missing"] for d in r.json()["error"]["details"]}
     assert "registration_number" in details["profile"] and len(details["documents"]) == 7
     complete_partner(client, p, docs=False)
     ready = client.get(f"{A}/{app_id}/readiness", headers=p.headers).json()["data"]
     assert ready["missing_profile_fields"] == [] and len(ready["missing_document_categories"]) == 7
-    assert client.post(f"{A}/{app_id}/submit", headers=p.headers).status_code == 422
+    assert (
+        client.post(f"{A}/{app_id}/submit", headers=p.headers, json={"consent": True}).status_code
+        == 422
+    )
 
 
 def test_submit_snapshot_history_and_notifications(
@@ -76,7 +79,7 @@ def test_submit_snapshot_history_and_notifications(
     assert {t.value for t in keys} >= {"application_submitted", "internal_new_enquiry"}
     assert any(m.to == p.email and "submitted" in m.subject for m in email.sent)
     # a second submit is an invalid transition, not a duplicate record
-    again = client.post(f"{A}/{app_id}/submit", headers=p.headers)
+    again = client.post(f"{A}/{app_id}/submit", headers=p.headers, json={"consent": True})
     assert again.status_code == 409 and again.json()["error"]["code"] == "INVALID_TRANSITION"
     assert db.execute(select(func.count()).select_from(ApplicationSubmission)).scalar_one() == 1
 
@@ -89,7 +92,10 @@ def test_withdraw_then_new_application_allowed(
     r = client.post(f"{A}/{app_id}/withdraw", headers=p.headers, json={"note": "Changed plans"})
     assert r.status_code == 200 and r.json()["data"]["status"] == "withdrawn"
     assert client.post(f"{A}/{app_id}/withdraw", headers=p.headers, json={}).status_code == 409
-    assert client.post(f"{A}/{app_id}/submit", headers=p.headers).status_code == 409
+    assert (
+        client.post(f"{A}/{app_id}/submit", headers=p.headers, json={"consent": True}).status_code
+        == 409
+    )
     assert create_draft(client, p)
     rows = db.execute(select(ApplicationStatusHistory.to_status)).scalars().all()
     assert [r.value for r in rows].count("withdrawn") == 1

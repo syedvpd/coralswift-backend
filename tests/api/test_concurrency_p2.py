@@ -133,7 +133,7 @@ def test_concurrent_submissions_create_exactly_one_submission(
 
     def submit(_: int) -> str:
         with Session(concurrency_engine, expire_on_commit=False) as s:
-            return app_service.submit(s, settings, ctx, app_id).status.value
+            return app_service.submit(s, settings, ctx, app_id, consent=True).status.value
 
     results = run_parallel(4, submit)
     assert results.count("submitted") == 1

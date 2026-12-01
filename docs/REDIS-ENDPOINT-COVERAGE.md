@@ -3,7 +3,7 @@
 Generated: `python scripts/route_inventory.py --markdown > docs/REDIS-ENDPOINT-COVERAGE.md`.
 `tests/unit/test_route_inventory.py` fails if this file is stale or an endpoint is unclassified.
 
-Routes: 328. Cached: 18. Redis rate-limited: 39.
+Routes: 331. Cached: 18. Redis rate-limited: 40.
 
 Cache classification is per request: authentication, role and organisation checks run before any cache lookup. Partner keys include user + organisation + membership role; staff keys include user + role.
 
@@ -47,6 +47,7 @@ Cache classification is per request: authentication, role and organisation check
 | POST | `/api/v1/admin/contracts` | delivery_governance.router | admin | staff session | approver, delivery_manager, sourcing_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/contracts/{contract_id}/countersign` | delivery_governance.router | admin | staff session | approver, delivery_manager, sourcing_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/contracts/{contract_id}/send` | delivery_governance.router | admin | staff session | approver, delivery_manager, sourcing_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| GET | `/api/v1/admin/deliverables/{deliverable_id}/documents/{document_id}/download` | delivery_governance.router | admin | staff session | delivery_manager, super_administrator | - | no-cache | - | - | - | File/export bytes: private or streamed; never stored in Redis |
 | POST | `/api/v1/admin/deliverables/{deliverable_id}/review` | delivery_governance.router | admin | staff session | delivery_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/admin/documents` | admin.reference_router | admin | staff session | compliance_officer, partner_reviewer, super_administrator | - | no-cache | - | - | - | Private document metadata: permissions/scan status per request |
 | GET | `/api/v1/admin/documents/{document_id}/history` | admin.reference_router | admin | staff session | compliance_officer, partner_reviewer, super_administrator | - | no-cache | - | - | - | Private document metadata: permissions/scan status per request |
@@ -192,6 +193,8 @@ Cache classification is per request: authentication, role and organisation check
 | POST | `/api/v1/partner/applications/{application_id}/withdraw` | applications.router | partner | partner session | - | yes | no-cache | rate limit (Redis, shared) | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/partner/contracts` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | Evaluated, not cached: per-request authorization/ownership checks, correctness first |
 | POST | `/api/v1/partner/contracts/{contract_id}/sign` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| POST | `/api/v1/partner/deliverables/upload` | delivery_governance.router | partner | partner session | - | yes | no-cache | rate limit (Redis, shared) | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| GET | `/api/v1/partner/deliverables/{deliverable_id}/documents/{document_id}/download` | delivery_governance.router | partner | partner session | - | yes | no-cache | - | - | - | File/export bytes: private or streamed; never stored in Redis |
 | GET | `/api/v1/partner/discussions` | collaboration.partner_router | partner | partner session | - | yes | no-cache | - | - | - | Mutable shared inbox, many writers |
 | GET | `/api/v1/partner/discussions/{item_id}` | collaboration.partner_router | partner | partner session | - | yes | no-cache | - | - | - | Mutable shared inbox, many writers |
 | POST | `/api/v1/partner/discussions/{item_id}/respond` | collaboration.partner_router | partner | partner session | - | yes | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |

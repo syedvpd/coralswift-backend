@@ -66,7 +66,12 @@ def test_full_partner_journey(
     complete_partner(client, partner)
     # 5. creates and 6. submits the application
     app_id = create_draft(client, partner)
-    assert client.post(f"{P}/{app_id}/submit", headers=ph).json()["data"]["status"] == "submitted"
+    assert (
+        client.post(f"{P}/{app_id}/submit", headers=ph, json={"consent": True}).json()["data"][
+            "status"
+        ]
+        == "submitted"
+    )
     # 7. an authorised reviewer gets it (assignment by super administrator)
     assert client.get(f"{R}/{app_id}", headers=rh).status_code == 404
     client.post(f"{R}/{app_id}/assign", headers=ah, json={"reviewer_id": str(reviewer.id)})

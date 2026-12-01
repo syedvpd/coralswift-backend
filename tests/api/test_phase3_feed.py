@@ -61,7 +61,9 @@ def test_feed_items_for_assignments_with_read_archive_and_isolation(
         ref in i["title"] and i["is_read"] is False and i["is_strategic"] is False
         for i in feed["data"]
     )
-    assert client.get(FEED, headers=sa).json()["data"] == []  # nothing for the person who acted
+    sa_kinds = {i["kind"] for i in client.get(FEED, headers=sa).json()["data"]}
+    assert "enquiry_assigned" not in sa_kinds  # nothing for the person who acted
+    assert {"enquiry", "application"} <= sa_kinds  # unassigned items notify super admins
     reviewer_items = client.get(FEED, headers=rev).json()["data"]
     assert [i["kind"] for i in reviewer_items] == ["application_assigned"]
 
