@@ -374,7 +374,8 @@ def _download_deliverable_document(
             partner_organization_id is not None and deliv.organization_id != partner_organization_id
         ):
             raise NotFoundError("Deliverable not found")
-        if str(document_id) not in (deliv.document_ids or []):
+        attached = {str(d) for d in (deliv.document_ids or [])}
+        if str(document_id) not in attached:
             raise NotFoundError("Document not attached to deliverable")
         doc = doc_service.get_owned(db, deliv.organization_id, document_id)
         data, ver = doc_service.read_version(

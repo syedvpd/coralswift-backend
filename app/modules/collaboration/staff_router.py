@@ -472,6 +472,7 @@ def list_partner_messages(
     db: DbSession,
     page: PageDep,
     organization_id: Annotated[uuid.UUID | None, Query()] = None,
+    project_id: Annotated[uuid.UUID | None, Query()] = None,
     direction: Annotated[MessageDirection | None, Query()] = None,
     partner_visible: Annotated[bool | None, Query()] = None,
 ) -> ApiResponse[list[StaffInboxRow]]:
@@ -482,6 +483,8 @@ def list_partner_messages(
     )
     if organization_id:
         stmt = stmt.where(PartnerMessage.organization_id == organization_id)
+    if project_id:
+        stmt = stmt.where(PartnerMessage.project_id == project_id)
     if direction:
         stmt = stmt.where(PartnerMessage.direction == direction)
     if partner_visible is not None:

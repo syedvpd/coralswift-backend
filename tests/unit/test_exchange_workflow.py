@@ -355,7 +355,7 @@ def test_deliverable_download_org_and_attachment_guards() -> None:
         organization_id=uuid.uuid4(),
         submitted_by=uuid.uuid4(),
         title="D1",
-        document_ids=[str(doc_id)],
+        document_ids=[doc_id],
     )
     db = MagicMock()
     db.get.return_value = deliv
@@ -384,6 +384,37 @@ def test_deliverable_download_org_and_attachment_guards() -> None:
             actor_type=ActorType.STAFF,
             actor_user_id=uuid.uuid4(),
         )
+
+    # Matching UUID in deliv.document_ids passes attachment check and returns bytes
+    from unittest.mock import patch
+
+    fake_ver = MagicMock(content_type="application/pdf", version_no=1)
+    with (
+        patch("app.modules.delivery_governance.router.doc_service.get_owned") as get_owned,
+        patch(
+            "app.modules.delivery_governance.router.doc_service.read_version",
+            return_value=(b"%PDF-1.4", fake_ver),
+        ),
+    ):
+        resp = _download_deliverable_document(
+            db,
+            MagicMock(),
+            deliverable_id=deliv_id,
+            document_id=doc_id,
+            version=None,
+            actor_type=ActorType.PARTNER,
+            actor_user_id=uuid.uuid4(),
+            partner_organization_id=deliv.organization_id,
+        )
+        assert get_owned.called and resp.body == b"%PDF-1.4"
+
+
+def test_partner_messages_openapi_has_project_id_filter() -> None:
+    from app.main import create_app
+
+    schema = create_app().openapi()
+    params = schema["paths"]["/api/v1/reviewer/partner-messages"]["get"]["parameters"]
+    assert any(p["name"] == "project_id" and p["in"] == "query" for p in params)
 
 
 def test_be13_be14_be17_helpers() -> None:
