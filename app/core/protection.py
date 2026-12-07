@@ -31,7 +31,11 @@ class BodySizeLimitMiddleware:
         if scope["type"] == "http":
             length = Headers(scope=scope).get("content-length", "")
             if length.isdigit() and int(length) > self.max_bytes:
-                body = error_body("PAYLOAD_TOO_LARGE", "Request body is too large")
+                limit_mb = max(1, self.max_bytes // (1024 * 1024))
+                body = error_body(
+                    "PAYLOAD_TOO_LARGE",
+                    f"Request body exceeds the {limit_mb} MB limit",
+                )
                 await JSONResponse(body, status_code=413)(scope, receive, send)
                 return
         await self.app(scope, receive, send)

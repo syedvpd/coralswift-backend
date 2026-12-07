@@ -3,7 +3,7 @@
 Generated: `python scripts/route_inventory.py --markdown > docs/REDIS-ENDPOINT-COVERAGE.md`.
 `tests/unit/test_route_inventory.py` fails if this file is stale or an endpoint is unclassified.
 
-Routes: 331. Cached: 18. Redis rate-limited: 40.
+Routes: 332. Cached: 18. Redis rate-limited: 40.
 
 Cache classification is per request: authentication, role and organisation checks run before any cache lookup. Partner keys include user + organisation + membership role; staff keys include user + role.
 
@@ -83,6 +83,7 @@ Cache classification is per request: authentication, role and organisation check
 | POST | `/api/v1/admin/meetings/{enquiry_id}/cancel` | engagement.router | admin | staff session | business_development_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/meetings/{enquiry_id}/confirm` | engagement.router | admin | staff session | business_development_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/meetings/{enquiry_id}/decline` | engagement.router | admin | staff session | business_development_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| POST | `/api/v1/admin/meetings/{enquiry_id}/reschedule` | engagement.router | admin | staff session | business_development_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/milestones/{milestone_id}/comments` | delivery_governance.router | admin | staff session | delivery_manager, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/admin/milestones/{milestone_id}/deliverables` | delivery_governance.router | admin | staff session | delivery_manager, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
 | GET | `/api/v1/admin/notification-templates` | admin.ops_router | admin | staff session | super_administrator | - | no-cache | - | - | - | Admin working list/config: low repetition or read-your-writes expected |

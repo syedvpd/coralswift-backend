@@ -94,8 +94,10 @@ def create_app(
         def root() -> RedirectResponse:
             return RedirectResponse("/docs")
 
-    # Added first = innermost. RequestContext is outermost so every response gets a request id.
+    # Added first = innermost. BodySizeLimit sits inside CORS so 413 responses get CORS headers;
+    # RequestContext is outermost so every response gets a request id.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
@@ -111,7 +113,6 @@ def create_app(
         ],
         expose_headers=[REQUEST_ID_HEADER, "Idempotent-Replay", "Retry-After"],
     )
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_hardened)
     app.add_middleware(RequestContextMiddleware)
     return app

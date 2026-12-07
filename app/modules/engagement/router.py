@@ -29,6 +29,7 @@ from app.modules.engagement.models import (
 from app.modules.engagement.schemas import (
     MeetingConfirmIn,
     MeetingRequestIn,
+    MeetingRescheduleIn,
     NewsletterIn,
     PartnerPrivacyRequestIn,
     PartnerPrivacyRequestOut,
@@ -282,6 +283,33 @@ def cancel(
 ) -> ApiResponse[None]:
     out = _meeting_action(
         db, staff, enquiry_id, lambda e: service.cancel_meeting(db, staff, e, payload.reason)
+    )
+    _dispatch(request, settings, background)
+    return out
+
+
+@admin.post(
+    "/meetings/{enquiry_id}/reschedule",
+    response_model=ApiResponse[None],
+    responses=_ERR,
+    summary="Reschedule a requested or confirmed upcoming meeting",
+)
+def reschedule(
+    enquiry_id: uuid.UUID,
+    payload: MeetingRescheduleIn,
+    request: Request,
+    staff: AdminDep,
+    db: DbSession,
+    settings: SettingsDep,
+    background: BackgroundTasks,
+) -> ApiResponse[None]:
+    out = _meeting_action(
+        db,
+        staff,
+        enquiry_id,
+        lambda e: service.reschedule_meeting(
+            db, staff, e, payload.start, payload.end, payload.reason
+        ),
     )
     _dispatch(request, settings, background)
     return out

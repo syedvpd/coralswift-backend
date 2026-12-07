@@ -80,6 +80,25 @@ class ReasonIn(BaseModel):
     reason: Long
 
 
+class MeetingRescheduleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start: datetime
+    end: datetime
+    calendar_checked: bool = Field(
+        description="Must be true: staff confirm availability was checked"
+    )
+    reason: Long
+
+    @model_validator(mode="after")
+    def _valid(self) -> "MeetingRescheduleIn":
+        if not self.calendar_checked:
+            raise ValueError("calendar availability must be checked before rescheduling")
+        if self.start.tzinfo is None or self.end.tzinfo is None or self.end <= self.start:
+            raise ValueError("start/end need a UTC offset and end must follow start")
+        return self
+
+
 class NewsletterIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

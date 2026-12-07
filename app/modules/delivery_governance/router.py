@@ -264,11 +264,20 @@ def partner_sign_contract(
     status_code=201,
     response_model=ApiResponse[DocumentOut],
     dependencies=[Depends(rate_limit("partner-upload", 2))],
-    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    responses={
+        **_ERR,
+        413: {"model": ErrorResponse},
+        415: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
     summary="Upload a deliverable attachment (excluded from verification evidence)",
     description=(
-        "Returns a `document_id` (`id`) to pass in `document_ids` "
-        "when submitting a milestone deliverable."
+        "Returns a `document_id` (`id`) to pass in `document_ids` when submitting a "
+        "milestone deliverable. Allowed types: PDF, PNG, JPG/JPEG, DOCX, XLSX "
+        "(content-verified). Limits: max 10 MB per file, max 12 MB total request body. "
+        "Errors: 403 (unauthorized), 413 (`FILE_TOO_LARGE` / `PAYLOAD_TOO_LARGE`), "
+        "415 (`UNSUPPORTED_FILE_TYPE`), 422 (`EMPTY_FILE` / validation), "
+        "503 (`STORAGE_UNAVAILABLE`)."
     ),
 )
 def partner_upload_deliverable_file(

@@ -13,6 +13,7 @@ from app.core.exceptions import AppError, NotFoundError
 from app.modules.auth.dependencies import PartnerContext, StaffContext
 from app.modules.collaboration.constants import MilestoneStatus, ProjectStatus
 from app.modules.collaboration.models import PartnerProject, ProjectMilestone
+from app.modules.collaboration.service import owned_documents
 from app.modules.delivery_governance.constants import (
     ContractStatus,
     DeliverableStatus,
@@ -36,9 +37,11 @@ from app.modules.delivery_governance.schemas import (
     InvoiceSubmitIn,
     ProjectClosureIn,
 )
+from app.modules.documents.constants import attachable_statuses
 from app.modules.enquiries.activity import log_activity
 from app.modules.enquiries.constants import ActorType
 from app.modules.organizations.models import PartnerOrganization
+from app.modules.partner_documents.models import PartnerDocument, PartnerDocumentVersion
 
 
 def _ref(prefix: str) -> str:
@@ -242,6 +245,33 @@ def submit_deliverable(
     db: Session, partner: PartnerContext, milestone_id: uuid.UUID, data: DeliverableSubmitIn
 ) -> MilestoneDeliverable:
     ms, proj = _partner_milestone(db, partner, milestone_id)
+    doc_ids = owned_documents(db, partner.organization_id, data.document_ids)
+    if not doc_ids:
+        raise AppError(
+            "At least one deliverable document is required",
+            status_code=422,
+            code="DELIVERABLE_DOCUMENTS_REQUIRED",
+        )
+    usable = set(
+        db.execute(
+            select(PartnerDocument.id)
+            .join(
+                PartnerDocumentVersion,
+                (PartnerDocumentVersion.document_id == PartnerDocument.id)
+                & (PartnerDocumentVersion.version_no == PartnerDocument.current_version_no),
+            )
+            .where(
+                PartnerDocument.id.in_(doc_ids),
+                PartnerDocumentVersion.upload_status.in_(attachable_statuses()),
+            )
+        ).scalars()
+    )
+    if usable != set(doc_ids):
+        raise AppError(
+            "One or more deliverable documents are not available for attachment",
+            status_code=422,
+            code="INVALID_DOCUMENT",
+        )
     deliv = MilestoneDeliverable(
         milestone_id=ms.id,
         organization_id=partner.organization_id,
@@ -249,7 +279,7 @@ def submit_deliverable(
         title=data.title,
         description=data.description,
         acceptance_criteria=data.acceptance_criteria,
-        document_ids=data.document_ids or None,
+        document_ids=doc_ids,
         status=DeliverableStatus.SUBMITTED,
     )
     db.add(deliv)

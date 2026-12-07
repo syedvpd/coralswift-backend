@@ -417,6 +417,128 @@ def test_partner_messages_openapi_has_project_id_filter() -> None:
     assert any(p["name"] == "project_id" and p["in"] == "query" for p in params)
 
 
+def test_be2_cors_on_413_body_size_limit() -> None:
+    from starlette.testclient import TestClient
+
+    from app.core.config import Settings
+    from app.main import create_app
+
+    settings = Settings(
+        cors_allowed_origins=["https://cs-iota-lake.vercel.app"],
+        max_request_body_bytes=1024,
+    )
+    client = TestClient(create_app(settings))
+    # Approved origin gets CORS header on 413
+    r_ok_origin = client.post(
+        "/api/v1/enquiries/contact",
+        content=b"x" * 2048,
+        headers={
+            "Origin": "https://cs-iota-lake.vercel.app",
+            "Content-Type": "application/json",
+            "Content-Length": "2048",
+        },
+    )
+    assert r_ok_origin.status_code == 413
+    assert (
+        r_ok_origin.headers.get("access-control-allow-origin") == "https://cs-iota-lake.vercel.app"
+    )
+    assert r_ok_origin.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+    # Unapproved origin does not get CORS header
+    r_bad_origin = client.post(
+        "/api/v1/enquiries/contact",
+        content=b"x" * 2048,
+        headers={
+            "Origin": "https://evil.example.com",
+            "Content-Type": "application/json",
+            "Content-Length": "2048",
+        },
+    )
+    assert r_bad_origin.status_code == 413
+    assert "access-control-allow-origin" not in r_bad_origin.headers
+
+
+def test_be3_be4_be5_be6_regression() -> None:
+    from datetime import datetime, timedelta
+
+    from pydantic import ValidationError
+
+    from app.main import create_app
+    from app.modules.applications.constants import PortalStatus
+    from app.modules.applications.transitions import Actor, find_rule
+    from app.modules.delivery_governance.schemas import DeliverableSubmitIn
+    from app.modules.engagement import service as eng_service
+    from app.modules.engagement.models import MeetingRequest, MeetingStatus
+    from app.modules.engagement.schemas import MeetingRescheduleIn
+    from app.modules.enquiries.constants import EnquiryStatus
+
+    # BE-3: missing, empty, and >20 document_ids rejected
+    with pytest.raises(ValidationError):
+        DeliverableSubmitIn.model_validate({"title": "Missing docs"})
+    with pytest.raises(ValidationError):
+        DeliverableSubmitIn.model_validate({"title": "Empty docs", "document_ids": []})
+    with pytest.raises(ValidationError):
+        DeliverableSubmitIn.model_validate(
+            {"title": "Too many", "document_ids": [uuid.uuid4() for _ in range(21)]}
+        )
+    valid = DeliverableSubmitIn(title="OK", document_ids=[uuid.uuid4()])
+    assert len(valid.document_ids) == 1
+
+    # BE-4: reschedule_meeting checks state & future time, updates schedule, audits & notifies
+    now = datetime.now(UTC)
+    with pytest.raises(ValidationError):
+        MeetingRescheduleIn(
+            start=now + timedelta(hours=2),
+            end=now + timedelta(hours=3),
+            calendar_checked=False,
+            reason="Need to move",
+        )
+    db = MagicMock()
+    db.get.return_value = MagicMock(business_email="client@example.com", full_name="Alice")
+    staff = _staff_ctx(StaffRole.SUPER_ADMINISTRATOR)
+    enq = MagicMock(id=uuid.uuid4(), status=EnquiryStatus.IN_REVIEW, reference_number="CS-ENQ-1")
+    enq.contact_id = uuid.uuid4()
+    meeting = MeetingRequest(
+        enquiry_id=enq.id,
+        purpose="Scope",
+        preferred_slots=[],
+        timezone="UTC",
+        status=MeetingStatus.CANCELLED,
+    )
+    db.execute.return_value.scalar_one_or_none.return_value = meeting
+    with pytest.raises(AppError) as exc_closed:
+        eng_service.reschedule_meeting(
+            db, staff, enq, now + timedelta(days=1), now + timedelta(days=1, hours=1), "Move"
+        )
+    assert exc_closed.value.code == "INVALID_TRANSITION"
+
+    meeting.status = MeetingStatus.CONFIRMED
+    meeting.confirmed_start = now + timedelta(days=1)
+    meeting.confirmed_end = now + timedelta(days=1, hours=1)
+    with pytest.raises(AppError) as exc_past:
+        eng_service.reschedule_meeting(
+            db, staff, enq, now - timedelta(hours=2), now - timedelta(hours=1), "Past"
+        )
+    assert exc_past.value.code == "INVALID_SCHEDULE"
+
+    new_start = now + timedelta(days=2)
+    new_end = now + timedelta(days=2, hours=1)
+    updated = eng_service.reschedule_meeting(db, staff, enq, new_start, new_end, "Client requested")
+    assert updated.confirmed_start == new_start and updated.confirmed_end == new_end
+
+    # BE-5: OpenAPI documents upload rules & reschedule endpoint
+    schema = create_app().openapi()
+    assert "/api/v1/admin/meetings/{enquiry_id}/reschedule" in schema["paths"]
+    upload_desc = schema["paths"]["/api/v1/partner/documents"]["post"]["description"]
+    assert "10 MB" in upload_desc and "UNSUPPORTED_FILE_TYPE" in upload_desc
+
+    # BE-6: partner withdrawal blocked at pilot_onboarding and scale_up
+    for blocked in (PortalStatus.PILOT_ONBOARDING, PortalStatus.SCALE_UP):
+        with pytest.raises(AppError) as exc_w:
+            find_rule(Actor.PARTNER, blocked, PortalStatus.WITHDRAWN)
+        assert exc_w.value.code == "INVALID_TRANSITION"
+
+
 def test_be13_be14_be17_helpers() -> None:
     from app.modules.admin.feed import notify_staff_or_admins
     from app.modules.notifications.constants import TemplateKey

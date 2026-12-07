@@ -41,11 +41,20 @@ def upload(
     request: Request,
     db: DbSession,
     settings: Annotated[Settings, Depends(get_settings)],
-    file: Annotated[UploadFile, File(description="pdf, png, jpg, docx or xlsx")],
+    file: Annotated[
+        UploadFile,
+        File(
+            description="Allowed: PDF, PNG, JPG/JPEG, DOCX, XLSX (magic-byte verified). Max 10 MB."
+        ),
+    ],
     purpose: Annotated[UploadPurpose, Form()],
     category: Annotated[EvidenceCategory | None, Form()] = None,
 ) -> ApiResponse[DocumentOut]:
     """Returns a `document_id` to pass in `document_ids` when submitting an enquiry.
+    Allowed types: PDF, PNG, JPG/JPEG, DOCX, XLSX (content-verified). Max 10 MB per file,
+    max 12 MB request body. Errors: 403 (`BOT_CHECK_FAILED`), 413 (`FILE_TOO_LARGE` /
+    `PAYLOAD_TOO_LARGE`), 415 (`UNSUPPORTED_FILE_TYPE`), 422 (`EMPTY_FILE`),
+    429 (`RATE_LIMITED`), 503 (`STORAGE_UNAVAILABLE`).
     Files are stored privately and are never downloadable via the public API."""
     doc = upload_document(
         db, request.app.state.storage, settings, upload=file, purpose=purpose, category=category

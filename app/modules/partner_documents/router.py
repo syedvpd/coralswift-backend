@@ -28,10 +28,21 @@ _ERR: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorResponse},
     413: {"model": ErrorResponse},
     415: {"model": ErrorResponse},
+    422: {"model": ErrorResponse},
+    503: {"model": ErrorResponse},
 }
 UPLOAD_LIMIT = [Depends(rate_limit("partner-upload", 2))]
-FileField = Annotated[UploadFile, File(description="pdf, png, jpg, docx or xlsx")]
+FileField = Annotated[
+    UploadFile,
+    File(description="Allowed: PDF, PNG, JPG/JPEG, DOCX, XLSX (magic-byte verified). Max 10 MB."),
+]
 ExpiresField = Annotated[date | None, Form(description="Optional document expiry date")]
+_UPLOAD_RULES_DOC = (
+    "Allowed types: PDF, PNG, JPG/JPEG, DOCX, XLSX (file content is verified, not just filename). "
+    "Limits: max 10 MB per file, max 12 MB total request body. "
+    "Errors: 403 (unauthorized), 413 (`FILE_TOO_LARGE` / `PAYLOAD_TOO_LARGE`), "
+    "415 (`UNSUPPORTED_FILE_TYPE`), 422 (`EMPTY_FILE` / validation), 503 (`STORAGE_UNAVAILABLE`)."
+)
 
 
 @router.post(
@@ -41,6 +52,9 @@ ExpiresField = Annotated[date | None, Form(description="Optional document expiry
     dependencies=UPLOAD_LIMIT,
     responses=_ERR,
     summary="Upload a new document (private, quarantined; no malware scanner configured)",
+    description=(
+        f"Requires partner session and `category` (`multipart/form-data`). {_UPLOAD_RULES_DOC}"
+    ),
 )
 def upload(
     request: Request,
@@ -91,6 +105,7 @@ def get_one(document_id: uuid.UUID, ctx: PartnerDep, db: DbSession) -> ApiRespon
     dependencies=UPLOAD_LIMIT,
     responses=_ERR,
     summary="Replace a document with a new version (old versions are kept)",
+    description=f"Requires partner ownership of `document_id`. {_UPLOAD_RULES_DOC}",
 )
 def replace(
     document_id: uuid.UUID,

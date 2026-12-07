@@ -152,6 +152,63 @@ def cancel_meeting(
     return _decide(db, staff, enquiry, MeetingStatus.CANCELLED, reason)
 
 
+def reschedule_meeting(
+    db: Session,
+    staff: StaffContext,
+    enquiry: Enquiry,
+    start: datetime,
+    end: datetime,
+    reason: str,
+) -> MeetingRequest:
+    """Reschedule a requested or confirmed upcoming meeting and notify the requester."""
+    m = _meeting(db, enquiry)
+    if m.status in (MeetingStatus.DECLINED, MeetingStatus.CANCELLED):
+        raise AppError(
+            "This meeting request is already closed", status_code=409, code="INVALID_TRANSITION"
+        )
+    if start <= utcnow():
+        raise AppError(
+            "Rescheduled meeting time must be in the future",
+            status_code=422,
+            code="INVALID_SCHEDULE",
+        )
+    prev_status = m.status.value
+    prev_start = m.confirmed_start.isoformat() if m.confirmed_start else None
+    prev_end = m.confirmed_end.isoformat() if m.confirmed_end else None
+
+    m.status = MeetingStatus.CONFIRMED
+    m.calendar_checked = True
+    m.confirmed_start = start
+    m.confirmed_end = end
+    m.decided_by = staff.user.id
+    m.decided_at = utcnow()
+    m.decision_note = reason
+    if enquiry.status is EnquiryStatus.RECEIVED:
+        enquiry.status = EnquiryStatus.IN_REVIEW
+
+    zone = ZoneInfo(m.timezone)
+    when = f"{start.astimezone(zone):%Y-%m-%d %H:%M} - {end.astimezone(zone):%H:%M %Z}"
+    _notify_requester(db, enquiry, "Rescheduled", when, m.timezone)
+    log_activity(
+        db,
+        "enquiry",
+        enquiry.id,
+        "admin.meeting_rescheduled",
+        {
+            "calendar_checked": True,
+            "previous_status": prev_status,
+            "previous_start": prev_start,
+            "previous_end": prev_end,
+            "new_start": start.isoformat(),
+            "new_end": end.isoformat(),
+            "reason": reason,
+        },
+        ActorType.STAFF,
+        actor_user_id=staff.user.id,
+    )
+    return m
+
+
 # --------------------------------------------------------------- newsletter
 def newsletter_token(settings: Settings, email: str) -> str:
     mac = hmac.new(

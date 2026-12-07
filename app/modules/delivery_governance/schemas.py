@@ -59,7 +59,7 @@ class DeliverableSubmitIn(BaseModel):
     title: Short
     description: Long | None = None
     acceptance_criteria: Long | None = None
-    document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    document_ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
 
 
 class DeliverableReviewIn(BaseModel):
