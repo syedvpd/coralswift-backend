@@ -19,9 +19,10 @@ OVERRIDES = {
 def effective_settings(db: Session, settings: Settings) -> Settings:
     from app.modules.admin import settings_service as cfg
 
+    stored = cfg.get_many(db, list(OVERRIDES.keys()))
     updates = {
-        field: value
+        field: int(raw)
         for key, field in OVERRIDES.items()
-        if (value := cfg.get_int(db, key)) is not None
+        if (raw := stored.get(key)) and raw.isdigit()
     }
     return settings.model_copy(update=updates) if updates else settings

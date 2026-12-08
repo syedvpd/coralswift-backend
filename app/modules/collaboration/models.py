@@ -120,7 +120,10 @@ class PartnerMessage(UUIDPrimaryKeyMixin, Base):
     partner_visible: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    __table_args__ = (Index("ix_partner_messages_org_created", "organization_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_partner_messages_org_created", "organization_id", "created_at"),
+        Index("ix_partner_messages_project_created", "project_id", "created_at"),
+    )
 
 
 class PartnerMessageRead(Base):

@@ -141,6 +141,16 @@ def get(db: Session, key: str) -> str | None:
     return row.value if row else None
 
 
+def get_many(db: Session, keys: list[str] | tuple[str, ...] | set[str]) -> dict[str, str]:
+    """Fetch multiple system settings in a single SQL round-trip."""
+    if not keys:
+        return {}
+    rows = db.execute(
+        select(SystemSetting.key, SystemSetting.value).where(SystemSetting.key.in_(keys))
+    ).all()
+    return {k: v for k, v in rows}
+
+
 def get_int(db: Session, key: str) -> int | None:
     value = get(db, key)
     return int(value) if value and value.isdigit() else None

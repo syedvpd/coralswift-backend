@@ -129,4 +129,7 @@ class Activity(UUIDPrimaryKeyMixin, Base):
     outcome: Mapped[str] = mapped_column(String(10), default="success", server_default="success")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    __table_args__ = (Index("ix_activities_record", "record_type", "record_id"),)
+    __table_args__ = (
+        Index("ix_activities_record", "record_type", "record_id"),
+        Index("ix_activities_created_at", "created_at", "id"),
+    )
