@@ -4148,6 +4148,44 @@
     "title": "ApiResponse[TokenOut]",
     "type": "object"
    },
+   "ApiResponse_Union_CompanyInfoAdminOut__NoneType__": {
+    "properties": {
+     "data": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CompanyInfoAdminOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "default": "Operation completed successfully",
+      "title": "Message",
+      "type": "string"
+     },
+     "meta": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Meta"
+     },
+     "success": {
+      "default": true,
+      "title": "Success",
+      "type": "boolean"
+     }
+    },
+    "title": "ApiResponse[Union[CompanyInfoAdminOut, NoneType]]",
+    "type": "object"
+   },
    "ApiResponse_Union_OnboardingOut__NoneType__": {
     "properties": {
      "data": {
@@ -46199,7 +46237,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/ApiResponse_CompanyInfoAdminOut_"
+         "$ref": "#/components/schemas/ApiResponse_Union_CompanyInfoAdminOut__NoneType__"
         }
        }
       },

@@ -189,7 +189,9 @@ def test_company_info_singleton_lifecycle(
     sa = _staff_headers(client, db, settings, StaffRole.SUPER_ADMINISTRATOR)
 
     assert client.get(f"{PUB}/company-info").status_code == 404
-    assert client.get(f"{ADM}/company-info", headers=sa).status_code == 404
+    empty_adm = client.get(f"{ADM}/company-info", headers=sa)
+    assert empty_adm.status_code == 200
+    assert empty_adm.json()["data"] is None
 
     payload = {
         "company_name": "Coral Swift Technologies",

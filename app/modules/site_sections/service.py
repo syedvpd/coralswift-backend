@@ -274,13 +274,10 @@ def list_items[M: SectionListBase](
 
 
 # ------------------------------------------------------------------ Company Info (singleton)
-def get_company_info_admin(db: Session) -> CompanyInfo:
-    row = db.execute(
+def get_company_info_admin(db: Session) -> CompanyInfo | None:
+    return db.execute(
         select(CompanyInfo).where(CompanyInfo.singleton_key == "default")
     ).scalar_one_or_none()
-    if row is None:
-        raise NotFoundError("Company information has not been configured yet")
-    return row
 
 
 def get_company_info_public(db: Session) -> CompanyInfo:

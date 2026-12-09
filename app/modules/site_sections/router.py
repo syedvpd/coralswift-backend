@@ -1229,13 +1229,14 @@ def get_public_company_info(
 
 @admin.get(
     "/company-info",
-    response_model=ApiResponse[CompanyInfoAdminOut],
+    response_model=ApiResponse[CompanyInfoAdminOut | None],
     responses=_ERR,
 )
 def get_admin_company_info(
     staff: ContentAdminDep, db: DbSession
-) -> ApiResponse[CompanyInfoAdminOut]:
-    return ok(CompanyInfoAdminOut.model_validate(service.get_company_info_admin(db)))
+) -> ApiResponse[CompanyInfoAdminOut | None]:
+    row = service.get_company_info_admin(db)
+    return ok(CompanyInfoAdminOut.model_validate(row) if row is not None else None)
 
 
 @admin.put(
