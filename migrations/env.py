@@ -27,6 +27,7 @@ from app.modules.partners import models as _partners  # noqa: F401
 from app.modules.performance import models as _performance  # noqa: F401
 from app.modules.projects import models as _projects  # noqa: F401
 from app.modules.review_workflow import models as _review_workflow  # noqa: F401
+from app.modules.site_sections import models as _site_sections  # noqa: F401
 from app.modules.strategic import models as _strategic  # noqa: F401
 
 target_metadata = Base.metadata

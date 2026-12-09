@@ -27,9 +27,19 @@ from app.modules.organizations.models import PartnerOrganization
 from app.modules.partner_documents.models import PartnerDocumentVersion
 from app.modules.performance.models import PerformanceEntry
 from app.modules.projects.models import ProjectEnquiry
+from app.modules.site_sections.models import (
+    AvailableProject,
+    CaseStudy,
+    CertificationCompliance,
+    CompanyInfo,
+    CompanyStatistic,
+    LeadershipMember,
+    SecurityHandlingItem,
+)
 from app.modules.strategic.models import StrategicEnquiry
 
 NS_PUBLIC_CONTENT = "public-content"
+NS_PUBLIC_SITE = "public-site"
 NS_ADMIN_OVERVIEW = "admin-overview"
 NS_ADMIN_ENQUIRIES = "admin-enquiries"
 NS_ADMIN_ORGS = "admin-orgs"
@@ -65,6 +75,13 @@ _WATCHED: dict[type, Callable[[Any], list[str]]] = {
     PartnerProject: lambda o: [ns_org(o.organization_id, "projects")],
     PerformanceEntry: lambda o: [ns_org(o.organization_id, "performance")],
     Notification: lambda o: [ns_notif(o.recipient), NS_ADMIN_REPORTS],
+    AvailableProject: _fixed(NS_PUBLIC_SITE),
+    CertificationCompliance: _fixed(NS_PUBLIC_SITE),
+    CompanyStatistic: _fixed(NS_PUBLIC_SITE),
+    CaseStudy: _fixed(NS_PUBLIC_SITE),
+    LeadershipMember: _fixed(NS_PUBLIC_SITE),
+    CompanyInfo: _fixed(NS_PUBLIC_SITE),
+    SecurityHandlingItem: _fixed(NS_PUBLIC_SITE),
 }
 _KEY = "cache_dirty"
 _registered = False

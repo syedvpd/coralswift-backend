@@ -50,6 +50,8 @@ from app.modules.projects.router import router as projects_router
 from app.modules.review_workflow import comms_router as workflow_comms
 from app.modules.review_workflow import router as workflow_routes
 from app.modules.reviews.router import router as reviews_router
+from app.modules.site_sections.router import admin as site_sections_admin_router
+from app.modules.site_sections.router import public as site_sections_public_router
 from app.modules.strategic.router import router as strategic_router
 
 api_router = APIRouter()
@@ -110,6 +112,8 @@ for _router in (
     opportunities_partner_router,
     delivery_admin_router,
     delivery_partner_router,
+    site_sections_public_router,
+    site_sections_admin_router,
 ):
     api_router.include_router(_router)
 

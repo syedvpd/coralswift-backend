@@ -54,6 +54,18 @@ CACHED: dict[str, tuple[str, str]] = {
     "summary": ("po:<org>:performance", "PerformanceEntry commit for that org (publish/edit)"),
     "trends": ("po:<org>:performance", "PerformanceEntry commit for that org"),
     "scorecards": ("po:<org>:performance", "PerformanceEntry commit for that org"),
+    "list_public_available_projects": ("public-site", "any AvailableProject commit"),
+    "get_public_available_project": ("public-site", "any AvailableProject commit"),
+    "list_public_certifications": ("public-site", "any CertificationCompliance commit"),
+    "get_public_certification": ("public-site", "any CertificationCompliance commit"),
+    "list_public_statistics": ("public-site", "any CompanyStatistic commit"),
+    "list_public_case_studies": ("public-site", "any CaseStudy commit"),
+    "get_public_case_study": ("public-site", "any CaseStudy commit"),
+    "list_public_leadership": ("public-site", "any LeadershipMember commit"),
+    "get_public_leadership_member": ("public-site", "any LeadershipMember commit"),
+    "get_public_company_info": ("public-site", "any CompanyInfo commit"),
+    "list_public_security_items": ("public-site", "any SecurityHandlingItem commit"),
+    "get_public_security_item": ("public-site", "any SecurityHandlingItem commit"),
 }
 MANUAL_CACHED = {"list_public", "sitemap", "get_public", "overview"}  # hand-written cache calls
 
