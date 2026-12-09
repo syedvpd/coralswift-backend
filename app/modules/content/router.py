@@ -20,7 +20,7 @@ from app.modules.auth.dependencies import StaffContext, SuperAdminDep, require_s
 from app.modules.content import service
 from app.modules.content.blocks import check_block_data
 from app.modules.content.constants import ClaimCategory, ClaimStatus, ContentStatus, ContentType
-from app.modules.content.models import ContentItem
+from app.modules.content.models import ContentClaim, ContentItem
 
 public = APIRouter(prefix="/content", tags=["content"])
 admin = APIRouter(prefix="/admin/content", tags=["admin-content"])
@@ -570,8 +570,18 @@ class ClaimOut(BaseModel):
     owner_id: uuid.UUID
     evidence_status: ClaimStatus
     evidence_ref: str | None
+    evidence_filename: str | None = None
+    evidence_content_type: str | None = None
+    evidence_size: int | None = None
+    has_evidence_file: bool = False
     publication_permission: bool
     last_reviewed_at: datetime | None
+
+
+def _claim_out(c: ContentClaim) -> ClaimOut:
+    out = ClaimOut.model_validate(c)
+    out.has_evidence_file = bool(c.evidence_key)
+    return out
 
 
 @claims.post(
@@ -582,7 +592,7 @@ class ClaimOut(BaseModel):
     summary="Register a public claim (starts as pending_verification)",
 )
 def create_claim(payload: ClaimIn, staff: ContentAdminDep, db: DbSession) -> ApiResponse[ClaimOut]:
-    return ok(ClaimOut.model_validate(service.create_claim(db, staff, payload.model_dump())))
+    return ok(_claim_out(service.create_claim(db, staff, payload.model_dump())))
 
 
 @claims.get("", response_model=ApiResponse[list[ClaimOut]], responses=_ERR)
@@ -594,7 +604,7 @@ def list_claims(
     category: Annotated[ClaimCategory | None, Query()] = None,
 ) -> ApiResponse[list[ClaimOut]]:
     rows, total = service.list_claims(db, page.page_size, page.offset, status, category)
-    return ok([ClaimOut.model_validate(c) for c in rows], meta=page_meta(page, total))
+    return ok([_claim_out(c) for c in rows], meta=page_meta(page, total))
 
 
 @claims.patch(
@@ -607,9 +617,53 @@ def update_claim(
     claim_id: uuid.UUID, payload: ClaimUpdate, staff: ContentAdminDep, db: DbSession
 ) -> ApiResponse[ClaimOut]:
     return ok(
-        ClaimOut.model_validate(
+        _claim_out(
             service.update_claim(
                 db, staff, claim_id, payload.model_dump(exclude_unset=True, exclude_none=True)
             )
         )
+    )
+
+
+@claims.post(
+    "/{claim_id}/evidence",
+    response_model=ApiResponse[ClaimOut],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Attach a private evidence file (PDF, PNG, JPG, DOCX, XLSX; max 10 MB) to a claim",
+)
+def upload_claim_evidence(
+    claim_id: uuid.UUID,
+    request: Request,
+    staff: ContentAdminDep,
+    db: DbSession,
+    settings: SettingsDep,
+    file: Annotated[UploadFile, File()],
+) -> ApiResponse[ClaimOut]:
+    return ok(
+        _claim_out(
+            service.upload_claim_evidence(
+                db, request.app.state.storage, settings, staff, claim_id, file
+            )
+        )
+    )
+
+
+@claims.get(
+    "/{claim_id}/evidence",
+    responses={**_ERR, 200: {"content": {"application/octet-stream": {}}}},
+    summary="Download the private evidence file attached to a claim",
+)
+def download_claim_evidence(
+    claim_id: uuid.UUID, request: Request, staff: ContentAdminDep, db: DbSession
+) -> Response:
+    data, claim = service.read_claim_evidence(db, request.app.state.storage, claim_id)
+    safe_name = (claim.evidence_filename or "evidence").replace('"', "")
+    return Response(
+        content=data,
+        media_type=claim.evidence_content_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )

@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
     DateTime,
@@ -181,6 +182,11 @@ class ProjectInvoice(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     payment_reference: Mapped[str | None] = mapped_column(String(100))
+    proof_key: Mapped[str | None] = mapped_column(String(200), unique=True)
+    proof_filename: Mapped[str | None] = mapped_column(String(150))
+    proof_content_type: Mapped[str | None] = mapped_column(String(120))
+    proof_size: Mapped[int | None] = mapped_column(BigInteger)
+    proof_checksum: Mapped[str | None] = mapped_column(String(64))
     finance_notes: Mapped[str | None] = mapped_column(Text)
 
 

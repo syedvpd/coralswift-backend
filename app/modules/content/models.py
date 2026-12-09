@@ -105,5 +105,10 @@ class ContentClaim(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         enum_column(ClaimStatus, "claim_status"), default=ClaimStatus.PENDING_VERIFICATION
     )
     evidence_ref: Mapped[str | None] = mapped_column(String(300))
+    evidence_key: Mapped[str | None] = mapped_column(String(200), unique=True)
+    evidence_filename: Mapped[str | None] = mapped_column(String(150))
+    evidence_content_type: Mapped[str | None] = mapped_column(String(120))
+    evidence_size: Mapped[int | None] = mapped_column(BigInteger)
+    evidence_checksum: Mapped[str | None] = mapped_column(String(64))
     publication_permission: Mapped[bool] = mapped_column(Boolean, default=False)
     last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

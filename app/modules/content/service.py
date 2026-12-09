@@ -525,3 +525,64 @@ def list_claims(
         stmt.order_by(ContentClaim.created_at.desc()).limit(limit).offset(offset)
     ).scalars()
     return list(rows), total
+
+
+def upload_claim_evidence(
+    db: Session,
+    storage: Storage,
+    settings: Settings,
+    staff: StaffContext,
+    claim_id: uuid.UUID,
+    file: UploadFile,
+) -> ContentClaim:
+    claim = db.execute(
+        select(ContentClaim).where(ContentClaim.id == claim_id).with_for_update()
+    ).scalar_one_or_none()
+    if claim is None:
+        raise NotFoundError("Claim not found")
+    data = file.file.read(settings.max_upload_bytes + 1)
+    checked = validate_upload(
+        data=data,
+        filename=file.filename,
+        declared_type=file.content_type,
+        max_bytes=settings.max_upload_bytes,
+    )
+    now = utcnow()
+    key = f"cms/claims/{now:%Y/%m}/{uuid.uuid4().hex}.{checked.kind.extension}"
+    try:
+        storage.put(key, data, checked.kind.content_type)
+    except StorageError:
+        raise AppError(
+            "File storage is unavailable", status_code=503, code="STORAGE_UNAVAILABLE"
+        ) from None
+    claim.evidence_key = key
+    claim.evidence_filename = checked.display_name
+    claim.evidence_content_type = checked.kind.content_type
+    claim.evidence_size = checked.size
+    claim.evidence_checksum = checked.sha256
+    log_activity(
+        db,
+        "claim",
+        claim.id,
+        "claim.evidence_uploaded",
+        {"size": checked.size, "kind": checked.kind.extension},
+        ActorType.STAFF,
+        actor_user_id=staff.user.id,
+    )
+    db.commit()
+    db.refresh(claim)
+    return claim
+
+
+def read_claim_evidence(
+    db: Session, storage: Storage, claim_id: uuid.UUID
+) -> tuple[bytes, ContentClaim]:
+    claim = db.get(ContentClaim, claim_id)
+    if claim is None or not claim.evidence_key:
+        raise NotFoundError("Claim evidence file not found")
+    try:
+        return storage.get(claim.evidence_key), claim
+    except StorageError:
+        raise AppError(
+            "File storage is unavailable", status_code=503, code="STORAGE_UNAVAILABLE"
+        ) from None

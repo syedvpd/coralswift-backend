@@ -5,11 +5,14 @@ import secrets
 import uuid
 from typing import Any
 
+from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.utilities import utcnow
+from app.core.config import Settings
 from app.core.exceptions import AppError, NotFoundError
+from app.integrations.storage import Storage, StorageError
 from app.modules.auth.dependencies import PartnerContext, StaffContext
 from app.modules.collaboration.constants import MilestoneStatus, ProjectStatus
 from app.modules.collaboration.models import PartnerProject, ProjectMilestone
@@ -38,6 +41,7 @@ from app.modules.delivery_governance.schemas import (
     ProjectClosureIn,
 )
 from app.modules.documents.constants import attachable_statuses
+from app.modules.documents.files import validate_upload
 from app.modules.enquiries.activity import log_activity
 from app.modules.enquiries.constants import ActorType
 from app.modules.organizations.models import PartnerOrganization
@@ -479,6 +483,74 @@ def update_invoice_status(
     db.commit()
     db.refresh(inv)
     return inv
+
+
+def upload_invoice_proof(
+    db: Session,
+    storage: Storage,
+    settings: Settings,
+    staff: StaffContext,
+    invoice_id: uuid.UUID,
+    file: UploadFile,
+) -> ProjectInvoice:
+    inv = db.execute(
+        select(ProjectInvoice).where(ProjectInvoice.id == invoice_id).with_for_update()
+    ).scalar_one_or_none()
+    if inv is None:
+        raise NotFoundError("Invoice not found")
+    data = file.file.read(settings.max_upload_bytes + 1)
+    checked = validate_upload(
+        data=data,
+        filename=file.filename,
+        declared_type=file.content_type,
+        max_bytes=settings.max_upload_bytes,
+    )
+    now = utcnow()
+    key = f"delivery/invoices/{now:%Y/%m}/{uuid.uuid4().hex}.{checked.kind.extension}"
+    try:
+        storage.put(key, data, checked.kind.content_type)
+    except StorageError:
+        raise AppError(
+            "File storage is unavailable", status_code=503, code="STORAGE_UNAVAILABLE"
+        ) from None
+    inv.proof_key = key
+    inv.proof_filename = checked.display_name
+    inv.proof_content_type = checked.kind.content_type
+    inv.proof_size = checked.size
+    inv.proof_checksum = checked.sha256
+    _audit_staff(
+        db,
+        staff,
+        "invoice",
+        inv.id,
+        "invoice.proof_uploaded",
+        {"size": checked.size, "kind": checked.kind.extension},
+        org_id=inv.organization_id,
+    )
+    db.commit()
+    db.refresh(inv)
+    return inv
+
+
+def read_invoice_proof(
+    db: Session,
+    storage: Storage,
+    invoice_id: uuid.UUID,
+    *,
+    organization_id: uuid.UUID | None = None,
+) -> tuple[bytes, ProjectInvoice]:
+    stmt = select(ProjectInvoice).where(ProjectInvoice.id == invoice_id)
+    if organization_id is not None:
+        stmt = stmt.where(ProjectInvoice.organization_id == organization_id)
+    inv = db.execute(stmt).scalar_one_or_none()
+    if inv is None or not inv.proof_key:
+        raise NotFoundError("Invoice payment proof not found")
+    try:
+        return storage.get(inv.proof_key), inv
+    except StorageError:
+        raise AppError(
+            "File storage is unavailable", status_code=503, code="STORAGE_UNAVAILABLE"
+        ) from None
 
 
 # ------------------------------------------------------------------ Compliance Screening

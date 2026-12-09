@@ -155,6 +155,10 @@ class InvoiceOut(BaseModel):
     approved_at: datetime | None
     paid_at: datetime | None
     payment_reference: str | None
+    proof_filename: str | None = None
+    proof_content_type: str | None = None
+    proof_size: int | None = None
+    has_proof: bool = False
     finance_notes: str | None
 
 

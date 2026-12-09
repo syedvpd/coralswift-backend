@@ -3,16 +3,18 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.pagination import PageDep, page_meta
 from app.common.responses import ApiResponse, ErrorResponse, ok
 from app.common.utilities import utcnow
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError, NotFoundError
+from app.core.protection import rate_limit
 from app.database.dependencies import DbSession
-from app.modules.auth.dependencies import CollabReadDep, ReviewerDep, StaffContext
+from app.modules.auth.dependencies import CollabReadDep, PartnerContext, ReviewerDep, StaffContext
 from app.modules.collaboration import service
 from app.modules.collaboration.constants import (
     PROJECT_LABELS,
@@ -56,7 +58,11 @@ from app.modules.collaboration.schemas import (
 )
 from app.modules.enquiries.activity import log_activity
 from app.modules.enquiries.constants import ActorType
+from app.modules.organizations.constants import MembershipRole
 from app.modules.organizations.models import PartnerOrganization
+from app.modules.partner_documents import service as doc_service
+from app.modules.partner_documents.constants import PartnerDocCategory
+from app.modules.partner_documents.schemas import DocumentOut, document_out
 
 router = APIRouter(prefix="/reviewer", tags=["reviewer-collaboration"])
 _ERR: dict[int | str, dict[str, Any]] = {
@@ -395,7 +401,82 @@ def link_document(
     return ok(_staff_project(db, p))
 
 
+@router.post(
+    "/projects/{project_id}/documents/upload",
+    status_code=201,
+    dependencies=[Depends(rate_limit("partner-upload", 2))],
+    response_model=ApiResponse[StaffProjectDetail],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Upload a file for the project's organisation and link it to the project",
+)
+def upload_and_link_project_document(
+    project_id: uuid.UUID,
+    request: Request,
+    staff: ReviewerDep,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile, File(description="pdf, png, jpg, docx or xlsx")],
+    category: Annotated[PartnerDocCategory, Form()] = PartnerDocCategory.DELIVERABLE,
+) -> ApiResponse[StaffProjectDetail]:
+    p = _proj(db, staff, project_id, lock=True)
+    ctx = PartnerContext(staff.user, staff.session, p.organization_id, MembershipRole.MEMBER)
+    doc, _version = doc_service.upload_new(
+        db,
+        request.app.state.storage,
+        settings,
+        ctx,
+        upload=file,
+        category=category,
+        expires_on=None,
+        actor=ActorType.STAFF,
+        action="document.uploaded_by_staff",
+    )
+    db.add(
+        ProjectDocumentLink(
+            project_id=p.id,
+            document_id=doc.id,
+            linked_by=staff.user.id,
+            created_at=utcnow(),
+        )
+    )
+    _audit(db, staff, "project", p.id, "project.document_linked", p.organization_id)
+    db.commit()
+    return ok(_staff_project(db, p))
+
+
 # ================================================================ messages
+@router.post(
+    "/partner-messages/attachments",
+    status_code=201,
+    dependencies=[Depends(rate_limit("partner-upload", 2))],
+    response_model=ApiResponse[DocumentOut],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Upload an attachment for a staff message to a partner organisation",
+)
+def upload_staff_message_attachment(
+    request: Request,
+    staff: ReviewerDep,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    organization_id: Annotated[uuid.UUID, Form()],
+    file: Annotated[UploadFile, File(description="pdf, png, jpg, docx or xlsx")],
+) -> ApiResponse[DocumentOut]:
+    org = service.require_org(db, staff, organization_id)
+    ctx = PartnerContext(staff.user, staff.session, org.id, MembershipRole.MEMBER)
+    doc, version = doc_service.upload_new(
+        db,
+        request.app.state.storage,
+        settings,
+        ctx,
+        upload=file,
+        category=PartnerDocCategory.DELIVERABLE,
+        expires_on=None,
+        actor=ActorType.STAFF,
+        action="document.uploaded_by_staff",
+    )
+    return ok(document_out(doc, version), "Attachment uploaded")
+
+
 @router.post(
     "/partner-messages",
     status_code=201,

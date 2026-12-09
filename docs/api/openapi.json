@@ -9384,6 +9384,20 @@
     "title": "AwardIn",
     "type": "object"
    },
+   "Body_admin_upload_invoice_proof_api_v1_admin_invoices__invoice_id__proof_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_admin_upload_invoice_proof_api_v1_admin_invoices__invoice_id__proof_post",
+    "type": "object"
+   },
    "Body_attachment_api_v1_admin_content__item_id__attachment_post": {
     "properties": {
      "file": {
@@ -9511,6 +9525,25 @@
     "title": "Body_staff_upload_api_v1_reviewer_organizations__organization_id__documents_post",
     "type": "object"
    },
+   "Body_upload_and_link_project_document_api_v1_reviewer_projects__project_id__documents_upload_post": {
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/PartnerDocCategory",
+      "default": "deliverable"
+     },
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "description": "pdf, png, jpg, docx or xlsx",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_and_link_project_document_api_v1_reviewer_projects__project_id__documents_upload_post",
+    "type": "object"
+   },
    "Body_upload_api_v1_admin_media_post": {
     "properties": {
      "alt_text": {
@@ -9623,6 +9656,56 @@
      "file"
     ],
     "title": "Body_upload_certification_document_api_v1_admin_site_certifications__item_id__document_post",
+    "type": "object"
+   },
+   "Body_upload_claim_evidence_api_v1_admin_content_claims__claim_id__evidence_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_claim_evidence_api_v1_admin_content_claims__claim_id__evidence_post",
+    "type": "object"
+   },
+   "Body_upload_message_attachment_api_v1_partner_messages_attachments_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "description": "pdf, png, jpg, docx or xlsx",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_message_attachment_api_v1_partner_messages_attachments_post",
+    "type": "object"
+   },
+   "Body_upload_staff_message_attachment_api_v1_reviewer_partner_messages_attachments_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "description": "pdf, png, jpg, docx or xlsx",
+      "title": "File",
+      "type": "string"
+     },
+     "organization_id": {
+      "format": "uuid",
+      "title": "Organization Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "organization_id",
+     "file"
+    ],
+    "title": "Body_upload_staff_message_attachment_api_v1_reviewer_partner_messages_attachments_post",
     "type": "object"
    },
    "CaseStudyAdminOut": {
@@ -11637,6 +11720,28 @@
       "title": "Claim Text",
       "type": "string"
      },
+     "evidence_content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Content Type"
+     },
+     "evidence_filename": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Filename"
+     },
      "evidence_ref": {
       "anyOf": [
        {
@@ -11648,8 +11753,24 @@
       ],
       "title": "Evidence Ref"
      },
+     "evidence_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Size"
+     },
      "evidence_status": {
       "$ref": "#/components/schemas/ClaimStatus"
+     },
+     "has_evidence_file": {
+      "default": false,
+      "title": "Has Evidence File",
+      "type": "boolean"
      },
      "id": {
       "format": "uuid",
@@ -17033,6 +17154,11 @@
       ],
       "title": "Finance Notes"
      },
+     "has_proof": {
+      "default": false,
+      "title": "Has Proof",
+      "type": "boolean"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -17086,6 +17212,39 @@
       "format": "uuid",
       "title": "Project Id",
       "type": "string"
+     },
+     "proof_content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proof Content Type"
+     },
+     "proof_filename": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proof Filename"
+     },
+     "proof_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proof Size"
      },
      "status": {
       "$ref": "#/components/schemas/InvoiceStatus"
@@ -31430,6 +31589,209 @@
     ]
    }
   },
+  "/api/v1/admin/content-claims/{claim_id}/evidence": {
+   "get": {
+    "operationId": "download_claim_evidence_api_v1_admin_content_claims__claim_id__evidence_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "claim_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Claim Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       },
+       "application/octet-stream": {}
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download the private evidence file attached to a claim",
+    "tags": [
+     "admin-content-claims"
+    ]
+   },
+   "post": {
+    "operationId": "upload_claim_evidence_api_v1_admin_content_claims__claim_id__evidence_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "claim_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Claim Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_claim_evidence_api_v1_admin_content_claims__claim_id__evidence_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiResponse_ClaimOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Attach a private evidence file (PDF, PNG, JPG, DOCX, XLSX; max 10 MB) to a claim",
+    "tags": [
+     "admin-content-claims"
+    ]
+   }
+  },
   "/api/v1/admin/content/{item_id}": {
    "get": {
     "operationId": "get_one_api_v1_admin_content__item_id__get",
@@ -36038,6 +36400,209 @@
      }
     ],
     "summary": "Admin List Invoices",
+    "tags": [
+     "admin-delivery-governance"
+    ]
+   }
+  },
+  "/api/v1/admin/invoices/{invoice_id}/proof": {
+   "get": {
+    "operationId": "admin_download_invoice_proof_api_v1_admin_invoices__invoice_id__proof_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       },
+       "application/octet-stream": {}
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download payment proof for an invoice (Finance / Super Admin)",
+    "tags": [
+     "admin-delivery-governance"
+    ]
+   },
+   "post": {
+    "operationId": "admin_upload_invoice_proof_api_v1_admin_invoices__invoice_id__proof_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_admin_upload_invoice_proof_api_v1_admin_invoices__invoice_id__proof_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiResponse_InvoiceOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload payment proof (PDF, PNG, JPG, DOCX, XLSX; max 10 MB) for an invoice",
     "tags": [
      "admin-delivery-governance"
     ]
@@ -54705,6 +55270,93 @@
     ]
    }
   },
+  "/api/v1/partner/invoices/{invoice_id}/proof": {
+   "get": {
+    "operationId": "partner_download_invoice_proof_api_v1_partner_invoices__invoice_id__proof_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       },
+       "application/octet-stream": {}
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download payment proof for your organisation's invoice",
+    "tags": [
+     "partner-delivery-governance"
+    ]
+   }
+  },
   "/api/v1/partner/meetings": {
    "get": {
     "operationId": "list_meeting_api_v1_partner_meetings_get",
@@ -55250,6 +55902,113 @@
      }
     ],
     "summary": "Send a message to the CoralSwift team (optionally about a shared project)",
+    "tags": [
+     "partner-messages"
+    ]
+   }
+  },
+  "/api/v1/partner/messages/attachments": {
+   "post": {
+    "description": "Returns a `document_id` (`id`) accepted by `document_ids` on `POST /partner/messages`, `POST /partner/projects/{project_id}/information-response`, and `POST /partner/projects/{project_id}/responses`. Allowed types: PDF, PNG, JPG/JPEG, DOCX, XLSX (max 10 MB).",
+    "operationId": "upload_message_attachment_api_v1_partner_messages_attachments_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_message_attachment_api_v1_partner_messages_attachments_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__common__responses__ApiResponse_DocumentOut___2"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload an attachment for messages or project information responses",
     "tags": [
      "partner-messages"
     ]
@@ -64988,6 +65747,112 @@
     ]
    }
   },
+  "/api/v1/reviewer/partner-messages/attachments": {
+   "post": {
+    "operationId": "upload_staff_message_attachment_api_v1_reviewer_partner_messages_attachments_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_staff_message_attachment_api_v1_reviewer_partner_messages_attachments_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__common__responses__ApiResponse_DocumentOut___2"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload an attachment for a staff message to a partner organisation",
+    "tags": [
+     "reviewer-collaboration"
+    ]
+   }
+  },
   "/api/v1/reviewer/performance-feedback/{feedback_id}/{action}": {
    "post": {
     "operationId": "toggle_feedback_api_v1_reviewer_performance_feedback__feedback_id___action__post",
@@ -65889,6 +66754,124 @@
      }
     ],
     "summary": "Link an existing document of the organisation to the project",
+    "tags": [
+     "reviewer-collaboration"
+    ]
+   }
+  },
+  "/api/v1/reviewer/projects/{project_id}/documents/upload": {
+   "post": {
+    "operationId": "upload_and_link_project_document_api_v1_reviewer_projects__project_id__documents_upload_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_and_link_project_document_api_v1_reviewer_projects__project_id__documents_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiResponse_StaffProjectDetail_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload a file for the project's organisation and link it to the project",
     "tags": [
      "reviewer-collaboration"
     ]

@@ -7,7 +7,7 @@ Records that are not shared (or belong to another organisation) answer 404.
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,9 @@ from app.common.responses import ApiResponse, ErrorResponse, ok
 from app.common.utilities import utcnow
 from app.core.cache_hooks import ns_org
 from app.core.cache_http import cached_read
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError, NotFoundError
+from app.core.protection import rate_limit
 from app.database.dependencies import DbSession
 from app.modules.auth.dependencies import PartnerContext, PartnerDep
 from app.modules.auth.models import User
@@ -62,7 +64,10 @@ from app.modules.collaboration.schemas import (
 )
 from app.modules.enquiries.activity import log_activity
 from app.modules.enquiries.constants import ActorType
+from app.modules.partner_documents import service as doc_service
+from app.modules.partner_documents.constants import PartnerDocCategory
 from app.modules.partner_documents.models import PartnerDocument
+from app.modules.partner_documents.schemas import DocumentOut, document_out
 
 _ERR: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorResponse},
@@ -497,6 +502,39 @@ def mark_unread(message_id: uuid.UUID, ctx: PartnerDep, db: DbSession) -> ApiRes
         db.delete(row)
         db.commit()
     return ok(None)
+
+
+@inbox.post(
+    "/attachments",
+    status_code=201,
+    dependencies=[Depends(rate_limit("partner-upload", 2))],
+    response_model=ApiResponse[DocumentOut],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Upload an attachment for messages or project information responses",
+    description=(
+        "Returns a `document_id` (`id`) accepted by `document_ids` on `POST /partner/messages`, "
+        "`POST /partner/projects/{project_id}/information-response`, and "
+        "`POST /partner/projects/{project_id}/responses`. Allowed types: PDF, PNG, JPG/JPEG, "
+        "DOCX, XLSX (max 10 MB)."
+    ),
+)
+def upload_message_attachment(
+    request: Request,
+    ctx: PartnerDep,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile, File(description="pdf, png, jpg, docx or xlsx")],
+) -> ApiResponse[DocumentOut]:
+    doc, version = doc_service.upload_new(
+        db,
+        request.app.state.storage,
+        settings,
+        ctx,
+        upload=file,
+        category=PartnerDocCategory.DELIVERABLE,
+        expires_on=None,
+    )
+    return ok(document_out(doc, version), "Attachment uploaded")
 
 
 @inbox.post(

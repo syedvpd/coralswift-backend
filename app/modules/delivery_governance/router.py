@@ -152,6 +152,10 @@ def _invoice_out(i: ProjectInvoice) -> InvoiceOut:
         approved_at=i.approved_at,
         paid_at=i.paid_at,
         payment_reference=i.payment_reference,
+        proof_filename=i.proof_filename,
+        proof_content_type=i.proof_content_type,
+        proof_size=i.proof_size,
+        has_proof=bool(i.proof_key),
         finance_notes=i.finance_notes,
     )
 
@@ -658,6 +662,74 @@ def admin_update_invoice_status(
     return ok(
         _invoice_out(service.update_invoice_status(db, staff, invoice_id, payload)),
         "Invoice status updated",
+    )
+
+
+@admin_router.post(
+    "/invoices/{invoice_id}/proof",
+    response_model=ApiResponse[InvoiceOut],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Upload payment proof (PDF, PNG, JPG, DOCX, XLSX; max 10 MB) for an invoice",
+)
+def admin_upload_invoice_proof(
+    invoice_id: uuid.UUID,
+    request: Request,
+    staff: FinanceDep,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile, File()],
+) -> ApiResponse[InvoiceOut]:
+    return ok(
+        _invoice_out(
+            service.upload_invoice_proof(
+                db, request.app.state.storage, settings, staff, invoice_id, file
+            )
+        ),
+        "Payment proof uploaded",
+    )
+
+
+@admin_router.get(
+    "/invoices/{invoice_id}/proof",
+    responses={**_ERR, 200: {"content": {"application/octet-stream": {}}}},
+    summary="Download payment proof for an invoice (Finance / Super Admin)",
+)
+def admin_download_invoice_proof(
+    invoice_id: uuid.UUID, request: Request, staff: FinanceDep, db: DbSession
+) -> Response:
+    data, inv = service.read_invoice_proof(db, request.app.state.storage, invoice_id)
+    safe_name = (inv.proof_filename or "payment-proof").replace('"', "")
+    return Response(
+        content=data,
+        media_type=inv.proof_content_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@partner_router.get(
+    "/invoices/{invoice_id}/proof",
+    responses={**_ERR, 200: {"content": {"application/octet-stream": {}}}},
+    summary="Download payment proof for your organisation's invoice",
+)
+def partner_download_invoice_proof(
+    invoice_id: uuid.UUID, request: Request, partner: PartnerDep, db: DbSession
+) -> Response:
+    data, inv = service.read_invoice_proof(
+        db, request.app.state.storage, invoice_id, organization_id=partner.organization_id
+    )
+    safe_name = (inv.proof_filename or "payment-proof").replace('"', "")
+    return Response(
+        content=data,
+        media_type=inv.proof_content_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
