@@ -331,7 +331,7 @@ def test_site_sections_media_integration_and_public_schema_isolation(
     pub_media = client.post(f"/api/v1/admin/media/{asset_id}/publish", headers=ca)
     assert pub_media.status_code == 200
     public_url_path = pub_media.json()["data"]["public_url_path"]
-    assert public_url_path == f"/media/{asset_id}/file"
+    assert public_url_path == f"/api/v1/media/{asset_id}/file"
 
     # Reference the published media path in leadership member and publish
     leader = client.post(
@@ -357,8 +357,8 @@ def test_site_sections_media_integration_and_public_schema_isolation(
     for private_key in ("created_by", "updated_by", "created_at", "updated_at", "status"):
         assert private_key not in pub_data
 
-    # Public media serving works
-    assert client.get(f"/api/v1{public_url_path}").status_code == 200
+    # Public media serving works directly at the returned public_url_path
+    assert client.get(public_url_path).status_code == 200
 
 
 def test_site_sections_redis_cache_invalidation_and_ordering(

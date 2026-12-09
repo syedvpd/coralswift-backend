@@ -63,7 +63,9 @@ def _out(m: MediaAsset, names: dict[uuid.UUID, str]) -> MediaOut:
         file_size=m.file_size,
         alt_text=m.alt_text,
         is_public=m.is_public,
-        public_url_path=f"/media/{m.id}/file" if m.is_public and not m.archived_at else None,
+        public_url_path=(
+            f"/api/v1/media/{m.id}/file" if m.is_public and not m.archived_at else None
+        ),
         uploaded_by_name=names.get(m.uploaded_by),
         created_at=m.created_at,
         archived_at=m.archived_at,

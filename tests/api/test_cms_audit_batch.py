@@ -112,7 +112,7 @@ def test_media_library_upload_publish_and_public_serving(
     assert client.get(f"/api/v1/media/{mid}/file").status_code == 404  # not published yet
     assert client.get(f"{ADM}/media/{mid}/file", headers=ca).content == PNG
     pub = client.post(f"{ADM}/media/{mid}/publish", headers=ca)
-    assert pub.json()["data"]["public_url_path"] == f"/media/{mid}/file"
+    assert pub.json()["data"]["public_url_path"] == f"/api/v1/media/{mid}/file"
     served = client.get(f"/api/v1/media/{mid}/file")
     assert served.status_code == 200 and served.content == PNG
     assert served.headers["content-type"] == "image/png"
