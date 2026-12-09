@@ -444,3 +444,121 @@ def test_site_sections_redis_cache_invalidation_and_ordering(
     )
     assert dup_patch.status_code == 409
     assert client.get(f"{PUB}/available-projects/proj-beta").status_code == 200
+
+
+def test_certification_document_upload_replace_delete_and_download(
+    client: TestClient, db: Session, settings: Settings
+) -> None:
+    ca = _staff_headers(client, db, settings, StaffRole.CONTENT_ADMINISTRATOR)
+    pdf_v1 = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+    pdf_v2 = b"%PDF-1.7\n1 0 obj\n<< /Title (v2) >>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+
+    cert = client.post(
+        f"{ADM}/certifications",
+        headers=ca,
+        json={
+            "slug": "soc2-type2",
+            "name": "SOC 2 Type II",
+            "issuing_body": "AICPA",
+        },
+    )
+    assert cert.status_code == 201
+    cert_id = cert.json()["data"]["id"]
+
+    # Unsupported file type rejected with 415
+    bad = client.post(
+        f"{ADM}/certifications/{cert_id}/document",
+        headers=ca,
+        files={"file": ("malware.exe", b"MZ\x90\x00", "application/octet-stream")},
+    )
+    assert bad.status_code == 415
+
+    # Upload PDF v1 while draft
+    up1 = client.post(
+        f"{ADM}/certifications/{cert_id}/document",
+        headers=ca,
+        files={"file": ("soc2-v1.pdf", pdf_v1, "application/pdf")},
+    )
+    assert up1.status_code == 200, up1.text
+    assert up1.json()["data"]["document"]["filename"] == "soc2-v1.pdf"
+    assert (
+        up1.json()["data"]["document"]["download_url"]
+        == "/api/v1/site/certifications/soc2-type2/document"
+    )
+    assert "document_key" not in up1.json()["data"]
+
+    # Draft document cannot be downloaded publicly
+    assert client.get(f"{PUB}/certifications/soc2-type2/document").status_code == 404
+
+    # Publish -> public detail & download work
+    assert client.post(f"{ADM}/certifications/{cert_id}/publish", headers=ca).status_code == 200
+    pub_detail = client.get(f"{PUB}/certifications/soc2-type2")
+    assert pub_detail.status_code == 200
+    assert pub_detail.json()["data"]["document"]["filename"] == "soc2-v1.pdf"
+
+    dl1 = client.get(f"{PUB}/certifications/soc2-type2/document")
+    assert dl1.status_code == 200
+    assert dl1.headers["content-type"] == "application/pdf"
+    assert dl1.content == pdf_v1
+
+    # Replace with PDF v2
+    up2 = client.post(
+        f"{ADM}/certifications/{cert_id}/document",
+        headers=ca,
+        files={"file": ("soc2-v2.pdf", pdf_v2, "application/pdf")},
+    )
+    assert up2.status_code == 200
+    assert up2.json()["data"]["document"]["filename"] == "soc2-v2.pdf"
+    dl2 = client.get(f"{PUB}/certifications/soc2-type2/document")
+    assert dl2.status_code == 200
+    assert dl2.content == pdf_v2
+
+    # Delete document attachment
+    removed = client.delete(f"{ADM}/certifications/{cert_id}/document", headers=ca)
+    assert removed.status_code == 200
+    assert removed.json()["data"]["document"] is None
+    assert client.get(f"{PUB}/certifications/soc2-type2/document").status_code == 404
+
+
+def test_anonymized_case_study_strips_client_name_and_permissions_matrix(
+    client: TestClient, db: Session, settings: Settings
+) -> None:
+    ca = _staff_headers(client, db, settings, StaffRole.CONTENT_ADMINISTRATOR)
+
+    cs = client.post(
+        f"{ADM}/case-studies",
+        headers=ca,
+        json={
+            "slug": "secret-bank-case",
+            "title": "Core Banking Transformation",
+            "client_name": "Confidential MegaBank",
+            "is_client_anonymized": True,
+            "challenge": "Legacy core",
+            "solution": "Cloud native",
+            "outcome": "2x throughput",
+        },
+    )
+    assert cs.status_code == 201
+    cs_id = cs.json()["data"]["id"]
+    assert cs.json()["data"]["client_name"] == "Confidential MegaBank"
+    assert client.post(f"{ADM}/case-studies/{cs_id}/publish", headers=ca).status_code == 200
+
+    # Public list and detail must strip client_name
+    pub_list = client.get(f"{PUB}/case-studies")
+    assert pub_list.status_code == 200
+    assert pub_list.json()["data"][0]["client_name"] is None
+    pub_detail = client.get(f"{PUB}/case-studies/secret-bank-case")
+    assert pub_detail.status_code == 200
+    assert pub_detail.json()["data"]["client_name"] is None
+
+    # Content administrator /auth/permissions includes admin/site and admin/media publish
+    perms = client.get("/api/v1/auth/permissions", headers=ca)
+    assert perms.status_code == 200
+    by_mod = {m["module"]: m["endpoints"] for m in perms.json()["data"]["modules"]}
+    site_eps = {(e["method"], e["path"]) for e in by_mod["admin/site"]}
+    assert ("POST", "/api/v1/admin/site/certifications/{item_id}/document") in site_eps
+    assert ("DELETE", "/api/v1/admin/site/certifications/{item_id}/document") in site_eps
+    assert ("POST", "/api/v1/admin/site/available-projects/reorder") in site_eps
+    assert ("POST", "/api/v1/admin/site/available-projects/{item_id}/publish") in site_eps
+    media_eps = {(e["method"], e["path"]) for e in by_mod["admin/media"]}
+    assert ("POST", "/api/v1/admin/media/{asset_id}/publish") in media_eps

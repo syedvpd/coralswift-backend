@@ -3,6 +3,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -83,6 +84,12 @@ class CertificationCompliance(SectionListBase):
     valid_until: Mapped[date | None] = mapped_column(Date)
     badge_image_url: Mapped[str | None] = mapped_column(String(500))
     verification_url: Mapped[str | None] = mapped_column(String(500))
+    document_url: Mapped[str | None] = mapped_column(String(500))
+    document_key: Mapped[str | None] = mapped_column(String(200), unique=True)
+    document_filename: Mapped[str | None] = mapped_column(String(150))
+    document_content_type: Mapped[str | None] = mapped_column(String(120))
+    document_size: Mapped[int | None] = mapped_column(BigInteger)
+    document_checksum: Mapped[str | None] = mapped_column(String(64))
     scope: Mapped[str | None] = mapped_column(String(500))
 
     __table_args__ = (

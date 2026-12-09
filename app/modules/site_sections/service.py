@@ -4,17 +4,25 @@ import uuid
 from collections.abc import Sequence
 from typing import Any, cast
 
+from fastapi import UploadFile
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.utilities import utcnow
+from app.core.config import Settings
 from app.core.exceptions import AppError, NotFoundError
+from app.integrations.storage import Storage, StorageError
 from app.modules.auth.dependencies import StaffContext
+from app.modules.documents.files import validate_upload
 from app.modules.enquiries.activity import log_activity
 from app.modules.enquiries.constants import ActorType
 from app.modules.site_sections.constants import SectionStatus
-from app.modules.site_sections.models import CompanyInfo, SectionListBase
+from app.modules.site_sections.models import (
+    CertificationCompliance,
+    CompanyInfo,
+    SectionListBase,
+)
 
 
 def _audit(
@@ -350,3 +358,77 @@ def unpublish_company_info(db: Session, staff: StaffContext) -> CompanyInfo:
     db.commit()
     db.refresh(row)
     return row
+
+
+# ------------------------------------------------------------------ Certification documents
+def set_certification_document(
+    db: Session,
+    storage: Storage,
+    settings: Settings,
+    staff: StaffContext,
+    item_id: uuid.UUID,
+    file: UploadFile,
+) -> CertificationCompliance:
+    cert = get_item(db, CertificationCompliance, item_id, "Certification", lock=True)
+    data = file.file.read(settings.max_upload_bytes + 1)
+    checked = validate_upload(
+        data=data,
+        filename=file.filename,
+        declared_type=file.content_type,
+        max_bytes=settings.max_upload_bytes,
+    )
+    now = utcnow()
+    key = f"cms/certifications/{now:%Y/%m}/{uuid.uuid4().hex}.{checked.kind.extension}"
+    try:
+        storage.put(key, data, checked.kind.content_type)
+    except StorageError:
+        raise AppError(
+            "File storage is unavailable", status_code=503, code="STORAGE_UNAVAILABLE"
+        ) from None
+    cert.document_key = key
+    cert.document_filename = checked.display_name
+    cert.document_content_type = checked.kind.content_type
+    cert.document_size = checked.size
+    cert.document_checksum = checked.sha256
+    cert.updated_by = staff.user.id
+    _audit(
+        db,
+        staff,
+        "site_certification",
+        cert.id,
+        "site_certification.document_uploaded",
+        {"size": checked.size, "kind": checked.kind.extension},
+    )
+    db.commit()
+    db.refresh(cert)
+    return cert
+
+
+def remove_certification_document(
+    db: Session, staff: StaffContext, item_id: uuid.UUID
+) -> CertificationCompliance:
+    cert = get_item(db, CertificationCompliance, item_id, "Certification", lock=True)
+    cert.document_key = None
+    cert.document_filename = None
+    cert.document_content_type = None
+    cert.document_size = None
+    cert.document_checksum = None
+    cert.updated_by = staff.user.id
+    _audit(db, staff, "site_certification", cert.id, "site_certification.document_removed")
+    db.commit()
+    db.refresh(cert)
+    return cert
+
+
+def read_certification_document(
+    db: Session, storage: Storage, slug: str
+) -> tuple[bytes, CertificationCompliance]:
+    cert = get_published_by_slug(db, CertificationCompliance, slug, "Certification")
+    if not cert.document_key:
+        raise NotFoundError("Certification has no attached document")
+    try:
+        return storage.get(cert.document_key), cert
+    except StorageError:
+        raise AppError(
+            "File storage is unavailable", status_code=503, code="STORAGE_UNAVAILABLE"
+        ) from None

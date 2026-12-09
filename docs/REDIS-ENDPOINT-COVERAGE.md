@@ -3,7 +3,7 @@
 Generated: `python scripts/route_inventory.py --markdown > docs/REDIS-ENDPOINT-COVERAGE.md`.
 `tests/unit/test_route_inventory.py` fails if this file is stale or an endpoint is unclassified.
 
-Routes: 396. Cached: 30. Redis rate-limited: 40.
+Routes: 399. Cached: 30. Redis rate-limited: 41.
 
 Cache classification is per request: authentication, role and organisation checks run before any cache lookup. Partner keys include user + organisation + membership role; staff keys include user + role.
 
@@ -162,6 +162,8 @@ Cache classification is per request: authentication, role and organisation check
 | DELETE | `/api/v1/admin/site/certifications/{item_id}` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/admin/site/certifications/{item_id}` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | Admin detail joining notes/activity/documents; read-your-writes expected |
 | PATCH | `/api/v1/admin/site/certifications/{item_id}` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| DELETE | `/api/v1/admin/site/certifications/{item_id}/document` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
+| POST | `/api/v1/admin/site/certifications/{item_id}/document` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/site/certifications/{item_id}/publish` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | POST | `/api/v1/admin/site/certifications/{item_id}/unpublish` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | State-changing: never cached; commits invalidate via the ORM hook (watched models) |
 | GET | `/api/v1/admin/site/company-info` | site_sections.router | admin | staff session | content_administrator, super_administrator | - | no-cache | - | - | - | Admin working list/config: low repetition or read-your-writes expected |
@@ -394,6 +396,7 @@ Cache classification is per request: authentication, role and organisation check
 | GET | `/api/v1/site/case-studies/{slug}` | site_sections.router | public | none | - | - | cached | cache public-site | 300s | any CaseStudy commit | - |
 | GET | `/api/v1/site/certifications` | site_sections.router | public | none | - | - | cached | cache public-site | 300s | any CertificationCompliance commit | - |
 | GET | `/api/v1/site/certifications/{slug}` | site_sections.router | public | none | - | - | cached | cache public-site | 300s | any CertificationCompliance commit | - |
+| GET | `/api/v1/site/certifications/{slug}/document` | site_sections.router | public | none | - | - | no-cache | rate limit (Redis, shared) | - | - | Static in-process data, no database query; HTTP Cache-Control only |
 | GET | `/api/v1/site/company-info` | site_sections.router | public | none | - | - | cached | cache public-site | 300s | any CompanyInfo commit | - |
 | GET | `/api/v1/site/contact` | catalog.router | public | none | - | - | no-cache | - | - | - | Static in-process data, no database query; HTTP Cache-Control only |
 | GET | `/api/v1/site/leadership` | site_sections.router | public | none | - | - | cached | cache public-site | 300s | any LeadershipMember commit | - |

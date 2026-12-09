@@ -145,6 +145,7 @@ class CertificationIn(BaseModel):
     valid_until: date | None = None
     badge_image_url: SafeUrl | None = None
     verification_url: HttpsUrl | None = None
+    document_url: SafeUrl | None = None
     scope: Medium | None = None
     display_order: int = Field(default=0, ge=0, le=10_000)
 
@@ -170,8 +171,16 @@ class CertificationUpdate(BaseModel):
     valid_until: date | None = None
     badge_image_url: SafeUrl | None = None
     verification_url: HttpsUrl | None = None
+    document_url: SafeUrl | None = None
     scope: Medium | None = None
     display_order: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class CertificationDocumentOut(BaseModel):
+    filename: str
+    content_type: str | None
+    size: int | None
+    download_url: str
 
 
 class CertificationPublicOut(BaseModel):
@@ -190,6 +199,8 @@ class CertificationPublicOut(BaseModel):
     valid_until: date | None
     badge_image_url: str | None
     verification_url: str | None
+    document_url: str | None = None
+    document: CertificationDocumentOut | None = None
     scope: str | None
     display_order: int
     published_at: datetime | None

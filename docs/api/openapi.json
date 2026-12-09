@@ -9611,6 +9611,20 @@
     "title": "Body_upload_api_v1_partner_documents_post",
     "type": "object"
    },
+   "Body_upload_certification_document_api_v1_admin_site_certifications__item_id__document_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_certification_document_api_v1_admin_site_certifications__item_id__document_post",
+    "type": "object"
+   },
    "CaseStudyAdminOut": {
     "properties": {
      "category": {
@@ -10580,6 +10594,27 @@
       "title": "Display Order",
       "type": "integer"
      },
+     "document": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CertificationDocumentOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "document_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Url"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -10713,6 +10748,48 @@
     "title": "CertificationAdminOut",
     "type": "object"
    },
+   "CertificationDocumentOut": {
+    "properties": {
+     "content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content Type"
+     },
+     "download_url": {
+      "title": "Download Url",
+      "type": "string"
+     },
+     "filename": {
+      "title": "Filename",
+      "type": "string"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     }
+    },
+    "required": [
+     "filename",
+     "content_type",
+     "size",
+     "download_url"
+    ],
+    "title": "CertificationDocumentOut",
+    "type": "object"
+   },
    "CertificationIn": {
     "additionalProperties": false,
     "properties": {
@@ -10785,6 +10862,19 @@
       "minimum": 0.0,
       "title": "Display Order",
       "type": "integer"
+     },
+     "document_url": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "pattern": "^(/|/[^/\\s<>\\\"'][^\\s<>\\\"']*|https://[^\\s<>\\\"']+)$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Url"
      },
      "issued_date": {
       "anyOf": [
@@ -10937,6 +11027,27 @@
      "display_order": {
       "title": "Display Order",
       "type": "integer"
+     },
+     "document": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CertificationDocumentOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "document_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Url"
      },
      "id": {
       "format": "uuid",
@@ -11124,6 +11235,19 @@
        }
       ],
       "title": "Display Order"
+     },
+     "document_url": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "pattern": "^(/|/[^/\\s<>\\\"'][^\\s<>\\\"']*|https://[^\\s<>\\\"']+)$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Url"
      },
      "issued_date": {
       "anyOf": [
@@ -45122,6 +45246,210 @@
     ]
    }
   },
+  "/api/v1/admin/site/certifications/{item_id}/document": {
+   "delete": {
+    "operationId": "delete_certification_document_api_v1_admin_site_certifications__item_id__document_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiResponse_CertificationAdminOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove the attached document from a certification",
+    "tags": [
+     "admin-site-sections"
+    ]
+   },
+   "post": {
+    "operationId": "upload_certification_document_api_v1_admin_site_certifications__item_id__document_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_certification_document_api_v1_admin_site_certifications__item_id__document_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiResponse_CertificationAdminOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload or replace a certification document (PDF, PNG, JPG, DOCX, XLSX; max 10 MB)",
+    "tags": [
+     "admin-site-sections"
+    ]
+   }
+  },
   "/api/v1/admin/site/certifications/{item_id}/publish": {
    "post": {
     "operationId": "publish_certification_api_v1_admin_site_certifications__item_id__publish_post",
@@ -66541,6 +66869,57 @@
      }
     },
     "summary": "Get a published certification by slug",
+    "tags": [
+     "site-sections"
+    ]
+   }
+  },
+  "/api/v1/site/certifications/{slug}/document": {
+   "get": {
+    "operationId": "download_public_certification_document_api_v1_site_certifications__slug__document_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       },
+       "application/octet-stream": {}
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download the attached certificate document of a published certification",
     "tags": [
      "site-sections"
     ]

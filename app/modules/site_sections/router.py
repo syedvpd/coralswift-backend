@@ -3,14 +3,16 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from pydantic import BaseModel
 
 from app.common.pagination import PageDep, page_meta
 from app.common.responses import ApiResponse, ErrorResponse, ok
 from app.core.cache_hooks import NS_PUBLIC_SITE
 from app.core.cache_http import cached_read
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
+from app.core.protection import rate_limit
 from app.database.dependencies import DbSession
 from app.modules.auth.constants import StaffRole
 from app.modules.auth.dependencies import StaffContext, require_staff
@@ -34,6 +36,7 @@ from app.modules.site_sections.schemas import (
     CaseStudyPublicOut,
     CaseStudyUpdate,
     CertificationAdminOut,
+    CertificationDocumentOut,
     CertificationIn,
     CertificationPublicOut,
     CertificationUpdate,
@@ -62,6 +65,7 @@ ContentAdminDep = Annotated[
     StaffContext,
     Depends(require_staff(StaffRole.CONTENT_ADMINISTRATOR, StaffRole.SUPER_ADMINISTRATOR)),
 ]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 _ERR: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorResponse},
@@ -83,6 +87,36 @@ def _patch_data(payload: BaseModel, required_fields: frozenset[str]) -> dict[str
         if field in data and data[field] is None:
             raise AppError(f"{field} cannot be null", status_code=422, code="VALIDATION_ERROR")
     return data
+
+
+def _cert_doc(c: CertificationCompliance) -> CertificationDocumentOut | None:
+    if not c.document_key:
+        return None
+    return CertificationDocumentOut(
+        filename=c.document_filename or "certificate",
+        content_type=c.document_content_type,
+        size=c.document_size,
+        download_url=f"/api/v1/site/certifications/{c.slug}/document",
+    )
+
+
+def _cert_public(c: CertificationCompliance) -> CertificationPublicOut:
+    out = CertificationPublicOut.model_validate(c)
+    out.document = _cert_doc(c)
+    return out
+
+
+def _cert_admin(c: CertificationCompliance) -> CertificationAdminOut:
+    out = CertificationAdminOut.model_validate(c)
+    out.document = _cert_doc(c)
+    return out
+
+
+def _case_study_public(r: CaseStudy) -> CaseStudyPublicOut:
+    out = CaseStudyPublicOut.model_validate(r)
+    if out.is_client_anonymized:
+        out.client_name = None
+    return out
 
 
 # ==================================================================
@@ -351,7 +385,7 @@ def list_public_certifications(
             CertificationCompliance.issuing_body,
         ),
     )
-    return ok([CertificationPublicOut.model_validate(r) for r in rows], meta=page_meta(page, total))
+    return ok([_cert_public(r) for r in rows], meta=page_meta(page, total))
 
 
 @public.get(
@@ -370,7 +404,27 @@ def get_public_certification(
 ) -> ApiResponse[CertificationPublicOut]:
     _http_cache(response)
     row = service.get_published_by_slug(db, CertificationCompliance, slug, "Certification")
-    return ok(CertificationPublicOut.model_validate(row))
+    return ok(_cert_public(row))
+
+
+@public.get(
+    "/certifications/{slug}/document",
+    responses={**_PUB_ERR, 200: {"content": {"application/octet-stream": {}}}},
+    dependencies=[Depends(rate_limit("content-download", 3))],
+    summary="Download the attached certificate document of a published certification",
+)
+def download_public_certification_document(slug: str, request: Request, db: DbSession) -> Response:
+    data, cert = service.read_certification_document(db, request.app.state.storage, slug)
+    safe_name = (cert.document_filename or "certificate").replace('"', "")
+    return Response(
+        content=data,
+        media_type=cert.document_content_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Cache-Control": "public, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @admin.post(
@@ -389,7 +443,7 @@ def create_certification(
         payload.model_dump(mode="json"),
         record_type="site_certification",
     )
-    return ok(CertificationAdminOut.model_validate(row))
+    return ok(_cert_admin(row))
 
 
 @admin.get(
@@ -419,7 +473,7 @@ def list_admin_certifications(
             CertificationCompliance.issuing_body,
         ),
     )
-    return ok([CertificationAdminOut.model_validate(r) for r in rows], meta=page_meta(page, total))
+    return ok([_cert_admin(r) for r in rows], meta=page_meta(page, total))
 
 
 @admin.post(
@@ -438,7 +492,7 @@ def reorder_certifications(
         record_type="site_certification",
         label="Certification",
     )
-    return ok([CertificationAdminOut.model_validate(r) for r in rows])
+    return ok([_cert_admin(r) for r in rows])
 
 
 @admin.get(
@@ -450,7 +504,7 @@ def get_admin_certification(
     item_id: uuid.UUID, staff: ContentAdminDep, db: DbSession
 ) -> ApiResponse[CertificationAdminOut]:
     row = service.get_item(db, CertificationCompliance, item_id, "Certification")
-    return ok(CertificationAdminOut.model_validate(row))
+    return ok(_cert_admin(row))
 
 
 @admin.patch(
@@ -470,7 +524,40 @@ def update_certification(
         record_type="site_certification",
         label="Certification",
     )
-    return ok(CertificationAdminOut.model_validate(row))
+    return ok(_cert_admin(row))
+
+
+@admin.post(
+    "/certifications/{item_id}/document",
+    response_model=ApiResponse[CertificationAdminOut],
+    responses={**_ERR, 413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}},
+    summary="Upload or replace a certification document (PDF, PNG, JPG, DOCX, XLSX; max 10 MB)",
+)
+def upload_certification_document(
+    item_id: uuid.UUID,
+    request: Request,
+    staff: ContentAdminDep,
+    db: DbSession,
+    settings: SettingsDep,
+    file: Annotated[UploadFile, File()],
+) -> ApiResponse[CertificationAdminOut]:
+    row = service.set_certification_document(
+        db, request.app.state.storage, settings, staff, item_id, file
+    )
+    return ok(_cert_admin(row))
+
+
+@admin.delete(
+    "/certifications/{item_id}/document",
+    response_model=ApiResponse[CertificationAdminOut],
+    responses=_ERR,
+    summary="Remove the attached document from a certification",
+)
+def delete_certification_document(
+    item_id: uuid.UUID, staff: ContentAdminDep, db: DbSession
+) -> ApiResponse[CertificationAdminOut]:
+    row = service.remove_certification_document(db, staff, item_id)
+    return ok(_cert_admin(row))
 
 
 @admin.post(
@@ -489,7 +576,7 @@ def publish_certification(
         record_type="site_certification",
         label="Certification",
     )
-    return ok(CertificationAdminOut.model_validate(row))
+    return ok(_cert_admin(row))
 
 
 @admin.post(
@@ -508,7 +595,7 @@ def unpublish_certification(
         record_type="site_certification",
         label="Certification",
     )
-    return ok(CertificationAdminOut.model_validate(row))
+    return ok(_cert_admin(row))
 
 
 @admin.delete(
@@ -751,7 +838,7 @@ def list_public_case_studies(
         q=q,
         search_cols=(CaseStudy.title, CaseStudy.summary, CaseStudy.industry),
     )
-    return ok([CaseStudyPublicOut.model_validate(r) for r in rows], meta=page_meta(page, total))
+    return ok([_case_study_public(r) for r in rows], meta=page_meta(page, total))
 
 
 @public.get(
@@ -770,7 +857,7 @@ def get_public_case_study(
 ) -> ApiResponse[CaseStudyPublicOut]:
     _http_cache(response)
     row = service.get_published_by_slug(db, CaseStudy, slug, "Case study")
-    return ok(CaseStudyPublicOut.model_validate(row))
+    return ok(_case_study_public(row))
 
 
 @admin.post(
